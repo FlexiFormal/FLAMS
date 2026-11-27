@@ -18,6 +18,7 @@ pub mod routes {
         UriName,
     };
     use leptos::server_fn::ServerFnError;
+    use leptos::server_fn::codec::IntoRes;
     use leptos::server_fn::error::ServerFnErrorErr;
     macro_rules! uri_params { () => { "\n\n\
     Exactly one of the following must be provided:\n\
@@ -209,6 +210,7 @@ pub mod routes {
     #[derive(
         serde::Deserialize, Clone, Hash, PartialEq, Eq, utoipa::ToSchema, utoipa::IntoParams,
     )]
+    #[into_params(style = Form, parameter_in = Query)]
     pub struct Context {
         /// The context in which the element occured; used to determine an "adequate" Definition
         /// for symbols, for example.
@@ -351,6 +353,7 @@ pub mod routes {
     #[derive(
         serde::Deserialize, Clone, Hash, PartialEq, Eq, utoipa::ToSchema, utoipa::IntoParams,
     )]
+    #[into_params(style = Form, parameter_in = Query)]
     pub struct Problems {
         /// Whether to also include [`Problem`s](#ftml/models/Problem) in the response
         #[serde(default)]
@@ -365,7 +368,7 @@ pub mod routes {
         tag = "Content", // tags = ["html"]
         summary = "Associated Paragraphs",
         description = concat!("Returns the URIs of all paragraphs (and their types) associated with the given Symbol.",symbol_uri_params!()),
-        params(ftml_uris::components::SymbolUriParameters),
+        params(ftml_uris::components::SymbolUriParameters,Problems),
         responses(
             (status=200,body=Vec<(DocumentElementUri,ParagraphOrProblemKind)>,content_type="application/json"),
             BError
@@ -465,6 +468,7 @@ pub mod routes {
     }
 
     #[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq, Eq, utoipa::IntoParams)]
+    #[into_params(style = Form, parameter_in = Query)]
     pub struct OptionalArchiveIdParams {
         /// The [`ArchiveId`](#ftml/models/ArchiveId) of the group
         r#in: Option<ArchiveId>,
@@ -508,6 +512,7 @@ pub mod routes {
     }
 
     #[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq, Eq, utoipa::IntoParams)]
+    #[into_params(style = Form, parameter_in = Query)]
     pub struct ArchivePathParams {
         /// The [`ArchiveId`](#ftml/models/ArchiveId) of the archive
         archive: ArchiveId,
@@ -553,6 +558,7 @@ pub mod routes {
     }
 
     #[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq, Eq, utoipa::IntoParams)]
+    #[into_params(style = Form, parameter_in = Query)]
     pub struct ArchiveIdParams {
         /// The [`ArchiveId`](#ftml/models/ArchiveId)
         id: ArchiveId,
@@ -615,6 +621,71 @@ pub mod routes {
         }
         .into()
     }
+
+    #[derive(
+        Default, serde::Serialize, serde::Deserialize, Clone, PartialEq, Eq, utoipa::IntoParams,
+    )]
+    #[into_params(style = Form, parameter_in = Query)]
+    pub struct SparqlParams {
+        /// whether to URL-decode URIs in the response (technically violates the RDF-IRI specification);
+        /// true by default.
+        decode_uris: Option<bool>,
+    }
+
+    #[axum::debug_handler]
+    #[utoipa::path(
+        post,
+        path = "/v1/content/sparql",
+        extensions(("x-badges" = json!([{"name":"content","color":"cyan"}]))),
+        tag = "Content", // tags = ["html"]
+        summary = "SPARQL Query",
+        description = "Query the RDF triple store. FTML URIs must be made valid IRIs by URL-escaping\
+        invalid characters withing the components (most notably `%20` for space characters).\n\n\
+        The following namespace abbreviations are predefined:\n\
+        - `rdf`: `http://www.w3.org/1999/02/22-rdf-syntax-ns#`\n\
+        - `rdfs`: `http://www.w3.org/2000/01/rdf-schema#`\n\
+        - `dc`: `http://purl.org/dc/terms#`\n\
+        - `ulo`: `http://mathhub.info/ulo#`\n\n\
+        See [here](https://flexiformal.github.io/ftml/ulo/index.html) for the ULO ontology used for FTML content.",
+        params(SparqlParams),
+        request_body(content=String,content_type="application/sparql-query",example="SELECT ?x ?y WHERE {\n\
+          ?x rdf:type ulo:declaration .\n\
+          ?y rdf:type ulo:notation .\n\
+          ?y ulo:notation-for ?x.\n\
+        }\nLIMIT 10"),
+        responses(
+            (status=200,body=flams_backend_types::sparql::SparqlResult,content_type="application/sparql-results+json"),
+            BError
+        )
+    )]
+    pub async fn sparql(
+        axum::extract::Query(SparqlParams { decode_uris }): axum::extract::Query<SparqlParams>,
+        query: String,
+    ) -> Result<axum::response::Json<flams_backend_types::sparql::SparqlResult>, String> {
+        use flams_math_archives::backend::GlobalBackend;
+        use flams_math_archives::triple_store::sparql::QueryResult;
+        use flams_system::TokioEngine;
+        /*let query: Vec<u8> = axum::body::to_bytes(query, usize::MAX)
+            .await
+            .map_err(|e| e.to_string())?
+            .into();
+        let query = String::from_utf8_lossy_owned(query);*/
+        tracing::info!("Query: {query} (decode_uris: {decode_uris:?})");
+        let decode_uris = decode_uris.unwrap_or(true);
+        let r = tokio::task::spawn_blocking(move || {
+            GlobalBackend
+                .triple_store()
+                .query_str::<TokioEngine>(&query)
+                .map(|q| QueryResult::into_json(q, decode_uris))
+        })
+        .await; //.in_current_span().await;
+        match r {
+            Ok(Ok(r)) => Ok(r.into()),
+            //Ok(Ok(Err(e))) => Err(ServerFnError::WrappedServerError(e.to_string())),
+            Ok(Err(e)) => Err(e.to_string()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
 }
 
 pub fn get_openapi() -> axum::Router<super::ServerState> {
@@ -632,10 +703,12 @@ pub fn get_openapi() -> axum::Router<super::ServerState> {
         components(schemas(
             ftml_uris::ArchiveId,ftml_uris::UriPath,ftml_uris::SimpleUriName,ftml_uris::Language,
             ftml_uris::LeafUri,ftml_uris::NarrativeUri,
+            ftml_ontology::terms::ComponentVar,
             ftml_ontology::domain::modules::Module,ftml_ontology::narrative::elements::ParagraphOrProblemKind,
             ftml_ontology::narrative::elements::Notation,flams_backend_types::archives::DirectoryData,
             flams_backend_types::archives::FileData,flams_backend_types::archives::ArchiveData,
-            flams_backend_types::archives::ArchiveGroupData
+            flams_backend_types::archives::ArchiveGroupData,
+            flams_backend_types::sparql::SparqlResult
         )),
         tags(
             (name = "Archives", description =
@@ -669,6 +742,7 @@ pub fn get_openapi() -> axum::Router<super::ServerState> {
         .routes(utoipa_axum::routes!(routes::archive_entries))
         .routes(utoipa_axum::routes!(routes::download))
         .routes(utoipa_axum::routes!(routes::archive_index))
+        .routes(utoipa_axum::routes!(routes::sparql))
         .split_for_parts();
     open_api.servers = Some(vec![
         utoipa::openapi::ServerBuilder::new()
@@ -941,6 +1015,7 @@ const MODEL_TAGS: &[(&str, &str)] = &[
     ("Binding", "Terms"),
     ("BindingTerm", "Terms"),
     ("BoundArgument", "Terms"),
+    ("ComponentVar", "Terms"),
     ("MaybeSequence_ComponentVar", "Terms"),
     ("MaybeSequence_Term", "Terms"),
     ("MutableTerm", "Terms"),
@@ -984,11 +1059,17 @@ const MODEL_TAGS: &[(&str, &str)] = &[
     ("FileStateSummary", "Auxiliary"),
     ("Float64", "Auxiliary"),
     ("FullArchiveIndex", "Auxiliary"),
+    ("HashMap_String_SparqlResultTerm", "Auxiliary"),
     ("Institution", "Auxiliary"),
     ("Language", "Auxiliary"),
     ("Permutation", "Auxiliary"),
     ("SourcePos", "Auxiliary"),
     ("SourceRange", "Auxiliary"),
+    ("SparqlResult", "Auxiliary"),
+    ("SparqlResultBindings", "Auxiliary"),
+    ("SparqlResultTriple", "Auxiliary"),
+    ("SparqlResultsHead", "Auxiliary"),
+    ("SparqlResultTerm", "Auxiliary"),
     ("Timestamp", "Auxiliary"),
     ("TitleHTML", "Auxiliary"),
     ("Toc", "Auxiliary"),

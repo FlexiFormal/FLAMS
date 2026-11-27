@@ -33,7 +33,7 @@ rdf = ["dep:ulo","ftml-ontology/rdf","ftml-uris/rdf"]
 ## adds bincode support
 bincode = ["dep:bincode"]
 vectorsearch = ["bincode","dep:simsimd"]
-utoipa = ["dep:utoipa"]
+utoipa = ["dep:utoipa","ulo?/utoipa"]
 
 
 [package.metadata.docs.rs]
