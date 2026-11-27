@@ -118,6 +118,7 @@ pub enum SearchIndex {
 }
 
 #[cfg(feature = "vectorsearch")]
+#[derive(Debug)]
 pub(crate) enum SearchEntry {
     Document {
         uri: DocumentUri,

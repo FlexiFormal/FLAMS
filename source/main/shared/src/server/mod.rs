@@ -1,3 +1,4 @@
+mod apidoc;
 pub mod files;
 pub mod lsp;
 
@@ -93,7 +94,7 @@ async fn run_i(port_channel: Option<tokio::sync::watch::Sender<Option<u16>>>) {
 
     let has_gl = state.oauth.is_some();
 
-    let mut app = axum::Router::<ServerState>::new()
+    let mut app = apidoc::get_openapi() //axum::Router::<ServerState>::new()
         .route("/ws/log", axum::routing::get(ws::LogSocket::ws_handler))
         .route("/ws/queue", axum::routing::get(ws::QueueSocket::ws_handler))
         //.route("/ws/mathjx", axum::routing::get(ws::TeXSocket::handler))

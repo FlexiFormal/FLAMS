@@ -58,6 +58,17 @@ ssr = [
     "flams-git/git2",
     "flams-router-dashboard/ssr",
     "flams-router-base/ssr",
+    #"flams-router-content/utoipa",
+    "serde_json/preserve_order",
+    "dep:utoipa-axum",
+    "dep:utoipa",
+    #"dep:utoipa-swagger-ui",
+    "dep:utoipa-scalar",
+    "ftml-uris/utoipa",
+    "ftml-ontology/utoipa",
+    "flams-backend-types/utoipa",
+    "dep:thiserror"
+    #"dep:utoipa-rapidoc"
 ]
 hydrate = [
     "dep:console_error_panic_hook",
@@ -97,6 +108,7 @@ workspace = true
 ftml-uris = { workspace = true }
 ftml-ontology = { workspace = true, features = ["serde"] }
 ftml-components = { workspace = true }
+ftml-backend = { workspace = true }
 
 ftml-component-utils = {workspace = true}
 
@@ -105,6 +117,7 @@ flams-router-content = {workspace = true}
 flams-backend-types = { workspace = true }
 flams-router-search = { workspace = true }
 flams-router-base = { workspace = true }
+flams-router-backend = { workspace = true }
 flams-web-utils = { workspace = true }
 flams-utils = { workspace = true, features = ["serde"] }
 #flams-ontology = { workspace = true, features = ["serde"] }
@@ -191,3 +204,11 @@ dateparser = {workspace = true,optional = true,features=["wasm"]}
 
 #reactive_graph = {workspace = true}
 #hydration_context = {workspace = true}
+
+thiserror = { workspace = true,optional=true }
+
+utoipa-axum = { workspace = true, optional = true }
+utoipa = { workspace = true, optional = true }
+utoipa-scalar = { version = "0.4", features = ["axum"],optional=true }
+#utoipa-rapidoc = { version = "7", features = ["axum"],optional=true }
+#utoipa-swagger-ui = { workspace = true, optional = true, features=["vendored","axum"] }
