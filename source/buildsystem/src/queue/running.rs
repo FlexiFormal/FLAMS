@@ -75,3 +75,18 @@ impl Timer {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::RunningQueue;
+    use crate::graph::scheduler::Scheduler;
+    use crate::taskmap::TaskMap;
+
+    #[test]
+    fn scheduler_init_with_empty_taskmap() {
+        let task_map = TaskMap::default();
+        let mut running_queue = RunningQueue::new(0);
+        let _scheduler = Scheduler::init(&mut running_queue, &task_map);
+        assert!(running_queue.queue.is_empty());
+    }
+}

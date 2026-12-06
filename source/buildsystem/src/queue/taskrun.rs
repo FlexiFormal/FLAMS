@@ -78,7 +78,6 @@ impl Queue {
         });
     }
 
-    #[cfg(feature = "tokio")]
     #[inline]
     pub fn run_task_async(
         &self,
