@@ -23,7 +23,7 @@ use ftml_ontology::terms::ComponentVar;
 use ftml_solver_trace::traceref;
 use proving::ProverState;
 use smallvec::SmallVec;
-use std::borrow::Cow;
+use std::{borrow::Cow, fmt::Write};
 
 const DEPTH_LIMIT: usize = 64;
 
@@ -208,6 +208,19 @@ impl<'c, 'i, Split: SplitStrategy> CheckRef<'c, 'i, Split> {
             task.close(ret.as_ref(), msgs.into_boxed_slice(), ctx)
         };
         (ret, line)
+    }
+
+    pub fn indent_depth(&self) -> impl std::fmt::Display {
+        struct Indent(usize);
+        impl std::fmt::Display for Indent {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                for _ in 0..self.0 {
+                    f.write_char(' ')?;
+                }
+                Ok(())
+            }
+        }
+        Indent(self.depth())
     }
 
     #[inline]

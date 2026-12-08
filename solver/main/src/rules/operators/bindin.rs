@@ -1,15 +1,15 @@
 use std::{borrow::Cow, hint::unreachable_unchecked};
 
 use ftml_ontology::terms::{
-    ApplicationTerm, Argument, BindingTerm, BoundArgument, ComponentVar, MaybeSequence, Term,
-    helpers::IntoTerm,
+    ApplicationTerm, Argument, ArgumentMode, BindingTerm, BoundArgument, ComponentVar, IsTerm,
+    MaybeSequence, Term, VarOrSym, Variable, helpers::IntoTerm,
 };
 use ftml_solver_trace::{SizedSolverRule, traceref};
 use ftml_uris::SymbolUri;
 
 use crate::{
     CheckRef,
-    rules::{InferenceRule, InhabitableRule, SimplificationRule},
+    rules::{InferenceRule, InhabitableRule, PreparationRule, SimplificationRule},
     split::SplitStrategy,
 };
 
@@ -403,6 +403,165 @@ impl BindInApplyRule {
                 None
             }
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoasBinderRule(pub SymbolUri);
+impl SizedSolverRule for HoasBinderRule {
+    fn display(&self) -> Vec<ftml_solver_trace::Displayable> {
+        ftml_solver_trace::trace!(&self.0, " is HOAS binder")
+    }
+    fn priority(&self) -> isize {
+        -100_000
+    }
+}
+impl<Split: SplitStrategy> PreparationRule<Split> for HoasBinderRule {
+    fn applicable(&self, checker: &CheckRef<'_, '_, Split>, t: &Term) -> bool {
+        let Term::Bound(b) = t else { return false };
+        if b.head.is(&self.0) {
+            return false;
+        }
+        let mut idx = 0;
+        b.arguments
+            .iter()
+            .enumerate()
+            .filter(|(i, b)| {
+                matches!(b, BoundArgument::Bound(_)) && {
+                    idx = *i;
+                    true
+                }
+            })
+            .count()
+            == 1
+            && b.arguments
+                .get(idx + 1)
+                .is_some_and(|a| matches!(a, BoundArgument::Simple(_)))
+            && b.arguments.len() == idx + 2
+    }
+    fn apply(
+        &self,
+        _: &mut CheckRef<'_, '_, Split>,
+        t: Term,
+        _: Option<(&mut smallvec::SmallVec<u8, 16>, usize)>,
+    ) -> std::ops::ControlFlow<Term, Term> {
+        macro_rules! bail {
+            ($t:expr) => {
+                return std::ops::ControlFlow::Continue($t)
+            };
+        }
+        let Term::Bound(b) = t else { bail!(t) };
+        let mut len = b.arguments.len() - 1;
+        let mut ret = Vec::with_capacity(len);
+        let Some(BoundArgument::Simple(body)) = b.arguments.last() else {
+            bail!(Term::Bound(b))
+        };
+        len -= 1;
+        let Some(BoundArgument::Bound(var)) = b.arguments.get(len) else {
+            bail!(Term::Bound(b))
+        };
+        for a in &b.arguments[..len] {
+            match a {
+                BoundArgument::Simple(t) => ret.push(Argument::Simple(t.clone())),
+                BoundArgument::Sequence(s) => ret.push(Argument::Sequence(s.clone())),
+                _ => bail!(Term::Bound(b)),
+            }
+        }
+        ret.push(Argument::Simple(Term::Bound(BindingTerm::new(
+            self.0.clone().into(),
+            Box::new([
+                BoundArgument::Bound(var.clone()),
+                BoundArgument::Simple(body.clone()),
+            ]),
+            None,
+        ))));
+        let ret = Term::Application(ApplicationTerm::new(
+            b.head.clone(),
+            ret.into(),
+            b.presentation.clone(),
+        ));
+        std::ops::ControlFlow::Continue(ret)
+    }
+    fn applicable_revert(&self, checker: &CheckRef<'_, '_, Split>, t: &Term) -> bool {
+        let Term::Application(b) = t else {
+            return false;
+        };
+        if b.head.is(&self.0) {
+            return false;
+        }
+        let Some(arity) = (match &b.head {
+            Term::Symbol {
+                presentation: Some(VarOrSym::Sym(s)),
+                ..
+            }
+            | Term::Var {
+                presentation: Some(VarOrSym::Sym(s)),
+                ..
+            }
+            | Term::Symbol {
+                presentation: None,
+                uri: s,
+            } => checker.get_symbol(s).ok().map(|s| s.data.arity.clone()),
+            Term::Symbol {
+                presentation: Some(VarOrSym::Var(Variable::Ref { declaration: v, .. })),
+                ..
+            }
+            | Term::Var {
+                presentation: Some(VarOrSym::Var(Variable::Ref { declaration: v, .. })),
+                ..
+            }
+            | Term::Var {
+                variable: Variable::Ref { declaration: v, .. },
+                ..
+            } => checker.get_variable(v).ok().map(|v| v.data.arity.clone()),
+            _ => None,
+        }) else {
+            return false;
+        };
+        let mut ai = arity.iter();
+        let _ = ai.next_back();
+        arity.num() as usize == b.arguments.len() + 1
+            && matches!(
+                ai.next_back(),
+                Some(ArgumentMode::BoundVariable | ArgumentMode::BoundVariableSequence)
+            )
+            && matches!(b.arguments.last(),Some(Argument::Simple(Term::Bound(f)))
+            if f.head.is(&self.0) && matches!(&*f.arguments,[BoundArgument::Bound(_),BoundArgument::Simple(_)]))
+    }
+    fn revert(
+        &self,
+        checker: &CheckRef<'_, '_, Split>,
+        t: Term,
+    ) -> std::ops::ControlFlow<Term, Term> {
+        macro_rules! bail {
+            ($t:expr) => {
+                return std::ops::ControlFlow::Continue($t)
+            };
+        }
+        let Term::Application(a) = t else {
+            bail!(t);
+        };
+        let Some(Argument::Simple(Term::Bound(b))) = a.arguments.last() else {
+            bail!(Term::Application(a))
+        };
+        let [BoundArgument::Bound(var), BoundArgument::Simple(body)] = &*b.arguments else {
+            bail!(Term::Application(a))
+        };
+        let mut ret = Vec::with_capacity(a.arguments.len() + 1);
+        for a in &a.arguments[..a.arguments.len() - 1] {
+            match a {
+                Argument::Simple(s) => ret.push(BoundArgument::Simple(s.clone())),
+                Argument::Sequence(s) => ret.push(BoundArgument::Sequence(s.clone())),
+            }
+        }
+        ret.push(BoundArgument::Bound(var.clone()));
+        ret.push(BoundArgument::Simple(body.clone()));
+        let ret = Term::Bound(BindingTerm::new(
+            a.head.clone(),
+            ret.into(),
+            a.presentation.clone(),
+        ));
+        std::ops::ControlFlow::Continue(ret)
     }
 }
 

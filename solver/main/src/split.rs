@@ -159,7 +159,7 @@ pub trait SplitStrategy:
         let mut failures = SmallVec::<_, 2>::new();
         for rule in rules {
             match slf.branch_traced(CheckingTask::Rule(rule.as_dyn()), |slf| {
-                tracing::debug!("Applying rule {rule:?}");
+                tracing::trace!("Applying rule {rule:?}");
                 then(slf, rule)
             }) {
                 Ok(r) => {

@@ -173,6 +173,11 @@ pub enum CheckResult {
         inferred: Option<Term>,
         log: CheckLog,
     },
+    TermInhabitable {
+        uri: DocumentElementUri,
+        success: bool,
+        log: CheckLog,
+    },
     Content(ContentCheckResult),
     Missing(ModuleUri),
 }
@@ -257,7 +262,8 @@ impl CheckResult {
                         drop(d);
                         r.display::<D>().fmt(f)
                     }
-                    CheckResult::Term { uri, log, .. } => {
+                    CheckResult::Term { uri, log, .. }
+                    | CheckResult::TermInhabitable { uri, log, .. } => {
                         let mut d = D::new(f);
                         d.string("\nChecking term ", Some(crate::MessageLevel::Header))?;
                         d.uri(uri.as_uri(), Some(crate::MessageLevel::Header))?;
@@ -294,6 +300,9 @@ impl CheckResult {
             Self::Module { checks, .. } => checks.iter().all(ContentCheckResult::success),
             Self::Variable(_, res) => res.success(),
             Self::Term { inferred, .. } => inferred.is_some(),
+            Self::TermInhabitable {
+                success: result, ..
+            } => *result,
             Self::Missing(_) => false,
             Self::Content(c) => c.success(),
             Self::Proof(_, s) => s.iter().all(ProofStepResult::success),

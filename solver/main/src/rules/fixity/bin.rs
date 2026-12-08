@@ -237,7 +237,7 @@ impl<Split: SplitStrategy> PreparationRule<Split> for BinRRule {
                 unsafe {
                     ControlFlow::Continue(seq[..seq.len() - 1].iter().cloned().rfold(
                         seq.last().unwrap_unchecked().clone(),
-                        |a, b| {
+                        |b, a| {
                             Term::Application(ApplicationTerm::new(
                                 app.head.clone(),
                                 {

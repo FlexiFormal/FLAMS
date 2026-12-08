@@ -134,6 +134,22 @@ impl ResultExt for CheckResult {
                 }
                 .into_any()
             }
+            Self::TermInhabitable {
+                uri,
+                success: result,
+                log,
+            } => {
+                let success = do_success(result);
+                view! {<Subtree expanded=!result>
+                    <Header slot>
+                        <b>{success}"Document term "{uri.name().to_string()}</b>
+                    </Header>
+                    {
+                        do_log(log, &mut Vec::new())
+                    }
+                </Subtree>}
+            }
+            .into_any(),
         }
     }
 }

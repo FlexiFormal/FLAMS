@@ -346,6 +346,7 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     #[must_use]
     pub fn new_solvable(&mut self) -> Term {
         let name = self.top.new_solvable();
+        //self.comment(format!("NEW SOLVABLE {name}"));
         self.add_solvable(name.clone());
         apply_solvable(name, self.context.as_ref().iter().map(|cv| cv.var.clone()))
     }
@@ -385,7 +386,7 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     }
 
     pub(crate) fn solve_upper_bound(&mut self, unk: &Id, bound: &Term) -> Option<bool> {
-        tracing::debug!("Solving upper bound");
+        tracing::trace!("Solving upper bound");
         self.comment(format!("solving boundaries of unknown {unk}"));
         let Some(unks) = self.get_solvable(unk) else {
             self.failure("Unknown unknown!");
@@ -446,7 +447,7 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     }
 
     pub(crate) fn solve_lower_bound(&mut self, unk: &Id, bound: &Term) -> Option<bool> {
-        tracing::debug!("Solving lower bound");
+        tracing::trace!("Solving lower bound");
         self.comment(format!("solving boundaries of unknown {unk}"));
         let Some(unks) = self.get_solvable(unk) else {
             self.failure("Unknown unknown!");
@@ -584,7 +585,7 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
         };
         let solution = self.subst(solution);
         if solution.has_free_such_that(|v| v.name() == name.as_ref()) {
-            tracing::debug!("Circular solution! {:?}", solution.debug_short());
+            tracing::trace!("Circular solution! {:?}", solution.debug_short());
             self.failure(format!("Circular solution: {:?}", solution.debug_short()));
             return None;
         }
@@ -600,7 +601,7 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
                 None,
             ))
         };
-        tracing::debug!("solving {name} as {:?}", solution.debug_short());
+        tracing::trace!("solving {name} as {:?}", solution.debug_short());
         self.comment(format!("Solved {name} as {:?}", solution.debug_short()));
         /*if let BoundedValue::Solved(tp) = tp {
             self.comment("Checking against previous type solution");

@@ -68,6 +68,7 @@ pub const fn all_rule_extractors<Split: SplitStrategy>() -> &'static [RuleExtrac
     &[
         ("hoas-lambda-pi-apply", hoas_lpa),
         ("arrow-for-pi", arrow_for),
+        ("hoas", hoas_bind),
         ("hoas-bindin", bind_in),
         ("intersection-type", intersection),
         ("inhabitable", inhab),
@@ -169,6 +170,13 @@ pub fn intersection<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<S
         intersect.clone(),
         pi.clone(),
     )));
+}
+
+pub fn hoas_bind<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) {
+    let [Term::Symbol { uri: bind, .. }] = params else {
+        return;
+    };
+    rules.push_preparation(Box::new(bindin::HoasBinderRule(bind.clone())));
 }
 
 pub fn bind_in<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) {
@@ -495,14 +503,17 @@ impl<Split: SplitStrategy> SimplificationRule<Split> for ForallSimp {
         if let Term::Application(app) = term
             && let Term::Symbol { uri, .. } = &app.head
             && *uri == self.proof
-            && let [Argument::Simple(Term::Bound(forall))] = &*app.arguments
+            && let [Argument::Simple(Term::Application(forall))] = &*app.arguments
             && let Term::Symbol { uri, .. } = &forall.head
             && *uri == self.foral
             && let [
-                BoundArgument::Simple(_), // tp
-                BoundArgument::Bound(_),
-                BoundArgument::Simple(_),
+                Argument::Simple(_), // tp
+                //BoundArgument::Bound(_),
+                Argument::Simple(f),
             ] = &*forall.arguments
+            && let Term::Bound(p) = f
+            && let [BoundArgument::Bound(_), BoundArgument::Simple(_)] = &*p.arguments
+            && p.head.is(&self.pi)
         {
             true
         } else {
@@ -517,14 +528,18 @@ impl<Split: SplitStrategy> SimplificationRule<Split> for ForallSimp {
         if let Term::Application(app) = term
             && let Term::Symbol { uri, .. } = &app.head
             && *uri == self.proof
-            && let [Argument::Simple(Term::Bound(forall))] = &*app.arguments
+            && let [Argument::Simple(Term::Application(forall))] = &*app.arguments
             && let Term::Symbol { uri, .. } = &forall.head
             && *uri == self.foral
             && let [
-                BoundArgument::Simple(tp),
-                BoundArgument::Bound(v),
-                BoundArgument::Simple(bd),
+                Argument::Simple(tp),
+                //BoundArgument::Bound(v),
+                //BoundArgument::Simple(bd),
+                Argument::Simple(f),
             ] = &*forall.arguments
+            && let Term::Bound(p) = f
+            && let [BoundArgument::Bound(v), BoundArgument::Simple(bd)] = &*p.arguments
+            && p.head.is(&self.pi)
         {
             if let Some(otp) = &v.tp
                 && checker.check_equality(tp, otp) != Some(true)

@@ -170,7 +170,7 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
         {
             return Some(r);
         }
-        tracing::debug!(
+        tracing::trace!(
             "Fully Simplifying {:?} (expand:{expand:?})",
             term.debug_short()
         );
@@ -891,7 +891,7 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
             }
         }
         let r = def / &*substs;
-        tracing::debug!("Unapplied implicits: {:?}", r.debug_short());
+        tracing::trace!("Unapplied implicits: {:?}", r.debug_short());
         Ok(Some(r.into_owned()))
     }
 }

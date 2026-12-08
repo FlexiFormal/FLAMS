@@ -60,7 +60,7 @@ use ftml_ontology::{
             DocumentElementRef, LogicalParagraph, VariableDeclaration, paragraphs::ParagraphKind,
         },
     },
-    terms::{ComponentVar, Term, TermContainer, helpers::IntoTerm, termpaths::TermPath},
+    terms::{ComponentVar, Term, TermContainer, Variable, helpers::IntoTerm, termpaths::TermPath},
     utils::RefTree,
 };
 use ftml_solver_trace::CheckLog;
@@ -301,21 +301,90 @@ impl<Split: SplitStrategy> Checker<Split> {
                     //self.set_hoas();
                     self.reset();
                     tracing::debug!("Checking term {:?}", top.get_parsed().debug_short());
+                    /*
+                    let (unks, (t, log)) = self.wrap_none(None, |mut slf| {
+                        let t = top.get_parsed().clone();
+                        for v in t.free_variables() {
+                            let (tp, df) = match v {
+                                Variable::Ref { declaration, .. } => {
+                                    if let Ok(v) = slf.get_variable(declaration) {
+                                        (
+                                            v.data.tp.checked_or_parsed().map(|(t, b)| {
+                                                if b {
+                                                    t
+                                                } else {
+                                                    let (unk, t) = slf.prepare(t, None);
+                                                    slf.merge_solutions(unk);
+                                                    t
+                                                }
+                                            }),
+                                            v.data.df.checked_or_parsed().map(|(t, b)| {
+                                                if b {
+                                                    t
+                                                } else {
+                                                    let (unk, t) = slf.prepare(t, None);
+                                                    slf.merge_solutions(unk);
+                                                    t
+                                                }
+                                            }),
+                                        )
+                                    } else {
+                                        (None, None)
+                                    }
+                                }
+                                _ => (Some(slf.new_solvable()), None),
+                            };
+                            slf.extend_context(ComponentVar {
+                                var: v.clone(),
+                                tp,
+                                df,
+                            });
+                        }
+                        let (unks, t) = slf.prepare(t, None);
+                        slf.merge_solutions(unks);
+                        let r = slf
+                            .scoped(|slf| slf.infer_type_i(&t))
+                            .map(|t| slf.revert_prepare(slf.subst(t)));
+                        let msgs = std::mem::take(slf.messages);
+                        let log = CheckLog::from_pre(
+                            CheckingTask::Inference(&t)
+                                .close(r.as_ref(), msgs.into(), slf.context.as_ref())
+                                .into_owned(&|t| slf.solutions.subst(t)),
+                            &mut |t| slf.revert_prepare(t),
+                        );
+                        (r, log)
+                    });
+                     */
+
                     //println!("All rules: {:#?}", self.rules);
-                    let (unks, tm) = self.prepare(None, top.get_parsed().clone());
-                    let (t, unks, log) = self.infer_type(Some(unks), &tm);
-                    let t = t.map(|t| {
-                        self.wrap_none(Some(unks), |slf| slf.revert_prepare(slf.subst(t)))
-                            .1
-                    });
-                    if let Some(t) = &t {
+                    let (o_unks, tm) = self.prepare(None, top.get_parsed().clone());
+                    let (t, unks, log) = self.infer_type(Some(o_unks.clone()), &tm);
+                    if let Some(t) = t {
+                        let t = self
+                            .wrap_none(Some(unks), |slf| slf.revert_prepare(slf.subst(t)))
+                            .1;
                         top.set_type(t.clone());
+                        results.push(CheckResult::Term {
+                            uri: top.uri.clone(),
+                            inferred: Some(t),
+                            log: CheckLog::from_pre(log, &mut |t| self.revert_prepare(t)),
+                        });
+                    } else {
+                        let (r, _, log2) = self.check_inhabitable(Some(o_unks), &tm);
+                        let r = r.unwrap_or_default();
+                        if !r {
+                            results.push(CheckResult::Term {
+                                uri: top.uri.clone(),
+                                inferred: None,
+                                log: CheckLog::from_pre(log, &mut |t| self.revert_prepare(t)),
+                            });
+                        }
+                        results.push(CheckResult::TermInhabitable {
+                            uri: top.uri.clone(),
+                            success: r,
+                            log: CheckLog::from_pre(log2, &mut |t| self.revert_prepare(t)),
+                        });
                     }
-                    results.push(CheckResult::Term {
-                        uri: top.uri.clone(),
-                        inferred: t,
-                        log: CheckLog::from_pre(log, &mut |t| self.revert_prepare(t)),
-                    });
                 }
                 DocumentElementRef::Paragraph(
                     p @ LogicalParagraph {
@@ -981,6 +1050,7 @@ impl<Split: SplitStrategy> Checker<Split> {
                 AnyDeclarationRef::Rule { id, parameters, .. } => {
                     tracing::debug!("Rule: {id}");
                     let markers = self.rules.marker().len();
+
                     if let Some(rule) = Split::RULE_EXTRACTORS
                         .iter()
                         .find_map(|(s, f)| if id.as_ref() == *s { Some(f) } else { None })
@@ -988,7 +1058,7 @@ impl<Split: SplitStrategy> Checker<Split> {
                         let parameters = parameters
                             .iter()
                             .map(|t| self.prepare(None, t.clone()).1)
-                            .collect::<Vec<_>>();
+                            .collect::<Box<[_]>>();
                         rule(&parameters, &mut self.rules);
                     }
                     if self.rules.marker().len() > markers {

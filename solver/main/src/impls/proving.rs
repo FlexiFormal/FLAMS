@@ -39,7 +39,7 @@ impl ProverState {
             .enumerate()
             .find(|(_, (e, _))| e.alpha_equal(t))
         {
-            tracing::debug!("Already exists");
+            tracing::trace!("Already exists");
             if let Some(d) = lock.get_solution(GoalId(i), checker) {
                 Ok(Some(d))
             } else {
@@ -48,7 +48,7 @@ impl ProverState {
                 Ok(None) //Err(GoalId(i))
             }
         } else {
-            tracing::debug!("New goal");
+            tracing::trace!("New goal");
             let len = lock.goals.len();
             let mut strategies = Vec::new();
             for (strat, premises) in checker.facts_for(t) {
@@ -330,7 +330,7 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
         let r = if let Some([Argument::Simple(goal)]) = goal.unapply(judgment) {
             self.backchain(goal)
         } else {
-            tracing::debug!("Does not match {judgment}: {:?}", goal.debug_short());
+            tracing::trace!("Does not match {judgment}: {:?}", goal.debug_short());
             self.simplify_rules(
                 self.top.rules.proof(),
                 goal,
@@ -342,7 +342,7 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     }
 
     fn backchain(&mut self, goal: &'t Term) -> Option<Term> {
-        tracing::debug!(
+        tracing::trace!(
             "Proving {:?}", // in context:\n{:#?}",
             goal.debug_short(),
             //self.context

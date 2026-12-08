@@ -144,21 +144,13 @@ impl<Split: SplitStrategy> PreparationRule<Split> for PairwiseConjunctiveRule {
         let Some((app, args, index)) = super::is_sequence_binary(&self.0, &t, head) else {
             return ControlFlow::Continue(t);
         };
-        let Some(conj): Option<&IsConjunctionRule> = checker
-            .rules()
-            .marker()
-            .iter()
-            .rev()
-            .find_map(|rl| rl.as_any().downcast_ref())
-        else {
-            return ControlFlow::Continue(t);
-        };
         let pre = &app.arguments[..index];
         let post = &app.arguments[index + 1..];
         let args: &[Term] = match args {
             MaybeSequence::Seq(s) => s,
             MaybeSequence::One(o) => std::slice::from_ref(o),
         };
+        //println!("Here!\npre: {pre:?}\npost: {post:?}\nargs: {args:?}");
         if args.len() < 2 {
             return ControlFlow::Continue(t);
         }
@@ -181,6 +173,15 @@ impl<Split: SplitStrategy> PreparationRule<Split> for PairwiseConjunctiveRule {
             // Safety: args.len() == 2 => conjuncts.len() == 1
             unsafe { conjuncts.next().unwrap_unchecked() }
         } else {
+            let Some(conj): Option<&IsConjunctionRule> = checker
+                .rules()
+                .marker()
+                .iter()
+                .rev()
+                .find_map(|rl| rl.as_any().downcast_ref())
+            else {
+                return ControlFlow::Continue(t);
+            };
             // SAFETY: args.len() > 2 => conjuncts.len() >= 2
             unsafe {
                 conjuncts
