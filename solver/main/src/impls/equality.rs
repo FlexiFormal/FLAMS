@@ -57,8 +57,9 @@ fn same_shape(lhs: &Term, rhs: &Term) -> bool {
 
 impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     pub fn check_equality(&mut self, lhs: &'t Term, rhs: &'t Term) -> Option<bool> {
-        tracing::trace!(
-            "Checking equality {:?}   ==   {:?}",
+        tracing::debug!(
+            "{}Checking equality {:?}   ==   {:?}",
+            self.indent_depth(),
             lhs.debug_short(),
             rhs.debug_short()
         );

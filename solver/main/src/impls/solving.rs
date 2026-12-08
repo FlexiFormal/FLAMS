@@ -386,7 +386,7 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     }
 
     pub(crate) fn solve_upper_bound(&mut self, unk: &Id, bound: &Term) -> Option<bool> {
-        tracing::trace!("Solving upper bound");
+        tracing::debug!("{}Solving upper bound", self.indent_depth());
         self.comment(format!("solving boundaries of unknown {unk}"));
         let Some(unks) = self.get_solvable(unk) else {
             self.failure("Unknown unknown!");
@@ -447,7 +447,7 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     }
 
     pub(crate) fn solve_lower_bound(&mut self, unk: &Id, bound: &Term) -> Option<bool> {
-        tracing::trace!("Solving lower bound");
+        tracing::debug!("{}Solving lower bound", self.indent_depth());
         self.comment(format!("solving boundaries of unknown {unk}"));
         let Some(unks) = self.get_solvable(unk) else {
             self.failure("Unknown unknown!");
@@ -533,7 +533,9 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     }
 
     pub(crate) fn get_solvable_type(&mut self, name: &Id) -> Term {
-        let ctx = if let Some(s) = self.get_solvable(name) {
+        // this creates a NEW variable every time it's queried!
+        let orig = self.get_solvable(name);
+        let ctx = if let Some(s) = orig {
             if let BoundedValue::Solved(t) = &s.tp {
                 return t.clone();
             }
@@ -585,7 +587,11 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
         };
         let solution = self.subst(solution);
         if solution.has_free_such_that(|v| v.name() == name.as_ref()) {
-            tracing::trace!("Circular solution! {:?}", solution.debug_short());
+            tracing::debug!(
+                "{}Circular solution! {:?}",
+                self.indent_depth(),
+                solution.debug_short()
+            );
             self.failure(format!("Circular solution: {:?}", solution.debug_short()));
             return None;
         }
@@ -601,7 +607,11 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
                 None,
             ))
         };
-        tracing::trace!("solving {name} as {:?}", solution.debug_short());
+        tracing::debug!(
+            "{}solving {name} as {:?}",
+            self.indent_depth(),
+            solution.debug_short()
+        );
         self.comment(format!("Solved {name} as {:?}", solution.debug_short()));
         /*if let BoundedValue::Solved(tp) = tp {
             self.comment("Checking against previous type solution");

@@ -25,7 +25,7 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     }
 
     pub fn check_subtype(&mut self, sub: &'t Term, sup: &'t Term) -> Option<bool> {
-        tracing::trace!(
+        tracing::debug!(
             "{}Checking Subtyping {:?}   <:   {:?}",
             self.indent_depth(),
             sub.debug_short(),
@@ -39,7 +39,11 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     }
 
     pub fn check_inhabitable(&mut self, t: &'t Term) -> Option<bool> {
-        tracing::trace!("Checking Inhabitability of {:?}", t.debug_short());
+        tracing::debug!(
+            "{}Checking Inhabitability of {:?}",
+            self.indent_depth(),
+            t.debug_short()
+        );
         if t.has_solvable() {
             let nt = self.subst(t.clone());
             self.scoped(|slf| {
@@ -55,7 +59,11 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     }
 
     pub fn check_universe(&mut self, t: &'t Term) -> Option<bool> {
-        tracing::trace!("Checking Universe {:?}", t.debug_short());
+        tracing::debug!(
+            "{}Checking Universe {:?}",
+            self.indent_depth(),
+            t.debug_short()
+        );
         //self.wrap_check(CheckingTask::Universe(t), |slf| slf.check_universe_i(t))
         if t.has_solvable() {
             let nt = self.subst(t.clone());

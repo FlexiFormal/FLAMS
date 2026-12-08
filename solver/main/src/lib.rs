@@ -1048,7 +1048,7 @@ impl<Split: SplitStrategy> Checker<Split> {
                     self.add_fact(s);
                 }
                 AnyDeclarationRef::Rule { id, parameters, .. } => {
-                    tracing::debug!("Rule: {id}");
+                    tracing::trace!("Rule: {id}");
                     let markers = self.rules.marker().len();
 
                     if let Some(rule) = Split::RULE_EXTRACTORS

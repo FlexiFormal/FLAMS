@@ -12,12 +12,13 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
             self.indent_depth(),
             t.debug_short()
         );
+        println!(".");
         //crate::pause();
         let r = self.wrap_check(CheckingTask::Inference(t), |slf| slf.infer_type_i(t));
         if let Some(r) = &r {
-            tracing::trace!("Inferred: {:?}", r.debug_short());
+            tracing::debug!("{}Inferred: {:?}", self.indent_depth(), r.debug_short());
         } else {
-            tracing::trace!("Inference failed");
+            tracing::debug!("{}Inference failed", self.indent_depth());
         }
         r
     }

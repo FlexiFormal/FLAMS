@@ -36,6 +36,7 @@ fn main() {
     let _ = enable_ansi_support::enable_ansi_support();
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::DEBUG)
+        .with_target(false)
         .init();
     GlobalBackend::initialize::<AllSyncEngine>(false);
     /*let _ = std::thread::Builder::new()
@@ -348,12 +349,12 @@ fn check<Split: SplitStrategy>(solver: &mut Checker<Split>, s: &str) {
     v.checks = v
         .checks
         .into_iter()
-        .filter(|c| {
+        /* .filter(|c| {
             !matches!(
                 c,
                 CheckResult::Term { .. } | CheckResult::TermInhabitable { .. }
             )
-        })
+        })*/
         /* .map(|mut c| {
             c.filter_failures();
             c

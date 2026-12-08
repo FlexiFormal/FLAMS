@@ -485,6 +485,7 @@ judg! {
                 term: &'t Term,
                 tp: &'t Term,
         ) -> Option<bool> {
+            tracing::debug!("{}Dynamic Rule {self:?}",checker.indent_depth());
             let (a,b) = &self.concl;
             let mut vars: Vec<Option<Cow<'t, _>>> = vec![None; self.vars.len()];
             Pattern::match_i(term,a,&self.vars,true,&mut vars,&mut Alpha::new())?;
