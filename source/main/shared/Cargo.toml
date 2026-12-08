@@ -168,7 +168,7 @@ libsqlite3-sys = { workspace = true, optional = true }
 axum = { workspace = true, optional = true,features=["macros"] }           #,features=["macros"]}
 axum-macros = { workspace = true, optional = true }
 tower = { workspace = true, optional = true }
-tower-http = { workspace = true, optional = true }
+tower-http = { workspace = true, optional = true,features=["normalize-path"] }
 tower-sessions = { workspace = true, optional = true }
 axum-login = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }

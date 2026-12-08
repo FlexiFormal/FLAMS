@@ -31,11 +31,21 @@
             right.prepend(card);
         }
         }).observe(document.documentElement, { childList: true, subtree: true });
-</script>
+    </script>
+    <script type="text/javascript" id="ftml">
+    	window.FTML_CONFIG = {
+      	    backendUrl:"%%BACKEND_URL%%",
+            toc:"None",
+            showContent:false,
+            pdfLink:false,
+            chooseHighlightStyle:false
+        }
+	</script>
+	<script src="/ftml.js"></script>
   </head>
   <body>
     <div id="app"></div>
-    <script src="/api-docs/scalar.js"></script>
+    <script src="/scalar.js"></script>
     <script>
       Scalar.createApiReference('#app', {
         content: $spec,

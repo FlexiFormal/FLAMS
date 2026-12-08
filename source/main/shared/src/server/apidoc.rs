@@ -689,13 +689,13 @@ pub mod routes {
 }
 
 pub fn get_openapi() -> axum::Router<super::ServerState> {
-    const SCALAR_JS: &str = include_str!("scalar.js");
+    //const SCALAR_JS: &str = include_str!("scalar.js");
     const SCALAR_HTML: &str = include_str!("scalar.html");
     #[derive(utoipa::OpenApi)]
     #[openapi(
         info(
             title = "FLAMS",
-            description = "𝖥𝖫∀𝖬∫ - Flexiformal Annotation Management System",  // Markdown allowed; or include_str!("api.md")
+            description = r#"<span data-ftml-term="OMID" data-ftml-head="http://mathhub.info?a=sTeX/ComputerScience/Software&p=mod/systems&m=FLAMS&s=Flams" data-ftml-comp>𝖥𝖫∀𝖬∫</span> - Flexiformal Annotation Management System"#,  // Markdown allowed; or include_str!("api.md")
             contact(name = "Dennis Müller", url = "https://github.com/FlexiFormal/FLAMS"),
             //license(name = "…", identifier = "…"),
             // version = "…"   // defaults to CARGO_PKG_VERSION of this crate
@@ -708,7 +708,8 @@ pub fn get_openapi() -> axum::Router<super::ServerState> {
             ftml_ontology::narrative::elements::Notation,flams_backend_types::archives::DirectoryData,
             flams_backend_types::archives::FileData,flams_backend_types::archives::ArchiveData,
             flams_backend_types::archives::ArchiveGroupData,
-            flams_backend_types::sparql::SparqlResult
+            flams_backend_types::sparql::SparqlResult,
+            flams_backend_types::sparql::SparqlResultTerm
         )),
         tags(
             (name = "Archives", description =
@@ -770,11 +771,18 @@ pub fn get_openapi() -> axum::Router<super::ServerState> {
     }; //).expect("round-trips");
     app.merge(
         <utoipa_scalar::Scalar<_> as utoipa_scalar::Servable<_>>::with_url("/docs", open_api)
-            .custom_html(SCALAR_HTML),
+            .custom_html(
+                SCALAR_HTML.replace(
+                    "%%BACKEND_URL%%",
+                    flams_system::settings::Settings::get()
+                        .external_url()
+                        .trim_end_matches('/'),
+                ),
+            ),
     )
     //.merge(utoipa_rapidoc::RapiDoc::new("/api-docs/openapi.json").path("/rapidoc"))
     //.merge(utoipa_swagger_ui::SwaggerUi::new("/docs").url("/api-docs/openapi.json", open_api))
-    .route(
+    /*.route(
         "/api-docs/scalar.js",
         axum::routing::get(|| async {
             (
@@ -788,7 +796,7 @@ pub fn get_openapi() -> axum::Router<super::ServerState> {
                 SCALAR_JS,
             )
         }),
-    )
+    ) */
 }
 
 fn scalar_friendly_tuples(v: &mut serde_json::Value) {
