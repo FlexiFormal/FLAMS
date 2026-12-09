@@ -898,7 +898,11 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
             }
         }
         let r = def / &*substs;
-        tracing::trace!("Unapplied implicits: {:?}", r.debug_short());
+        tracing::trace!(
+            "{}Unapplied implicits: {:?}",
+            self.indent_depth(),
+            r.debug_short()
+        );
         Ok(Some(r.into_owned()))
     }
 }

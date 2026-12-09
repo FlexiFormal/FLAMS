@@ -449,11 +449,28 @@ judg! {
     } => slf { ftml_solver_trace::trace!("Dynamic Rule") },
 
     GenericInference((Term,Term)): InferenceRule {
+
+        // TODO: replace *all* variables *everywhere* so they don't clash with any free variables
+        // of the terms! Capture avoidance fails *across* premises:
+        // e.g.:
+        // vars: [f, A, B, a],
+        // premises: [
+        //      Infer(V(f), OMA(fntp,[V(A),V(B)]),
+        //      HasType(V(a), V(A)),
+        //      HasType(V(A), type),
+        //      HasType(V(B), type)
+        // ],
+        // conclusion: OMA(f,a)
+        // for
+        // t = OMA(f',a) with f' : OMA(fntp,[V(SOLVE!5)[[V(f)]], V(SOLVE!6)[[V(f)]]]
+        // ==> substitutes f/f' in  V(SOLVE!5)[[V(f)]]!!
+
         fn applicable(&self, term: &Term) -> bool {
             let (a,_) = &self.concl;
             Pattern::r#match(term, a, &self.vars, true).is_some()
         }
         fn infer<'t>(&self, mut checker: CheckRef<'t, '_, Split>, term: &'t Term) -> Option<Term> {
+            tracing::debug!("{}Generic Inference Rule {self:?}  for  {}",checker.indent_depth(),term.debug_short());
             let (a,b) = &self.concl;
             let mut vars: Vec<Option<Cow<'t, _>>> = vec![None; self.vars.len()];
             Pattern::match_i(term,a,&self.vars,true,&mut vars,&mut Alpha::new())?;
@@ -740,7 +757,9 @@ impl Premise {
                     #[allow(clippy::option_if_let_else)]
                     if let Some(r) = Pattern::r#match(t, &npattern, &all_vars, true) {
                         for (name, nt) in all_vars.iter().zip(r) {
-                            if let Some((_, t)) = context.iter_mut().find(|(a, _)| *a == *name) {
+                            if let Some((_, t @ None)) =
+                                context.iter_mut().find(|(a, _)| *a == *name)
+                            {
                                 *t = nt.map(Cow::into_owned);
                             }
                         }
@@ -775,19 +794,21 @@ impl Premise {
             }
         }
         macro_rules! check {
-            ($c:ident.$f:ident($($t:ident),+) ) => {{
+            ($c:ident.$f:ident($($t:ident$(!$tk:literal)?),+) ) => {{
                 let subst = context.iter().filter_map(|(id,o)| o.as_ref().map(|t| (id.as_ref(),t))).collect::<Vec<_>>();
                 $(
-                    let $t = $t / subst.as_slice();
+                    let $t = check!(@SUBST subst $t$(!$tk)?);//$t / subst.as_slice();
                 )*
                 checker.scoped(|$c| $c.$f($(&$t),*))
-            }}
+            }};
+            (@SUBST $subst:ident $t:ident !$l:literal) => { $t / $subst.as_slice()};
+            (@SUBST $subst:ident $t:ident) => { $t};
         }
         match self {
-            Self::Inhabitable(t) => check!(c.check_inhabitable(t)),
-            Self::Universe(t) => check!(c.check_universe(t)),
-            Self::HasProof(t) => check!(c.prove(t)).map(|_| true),
-            Self::Subtype(a, b) => check!(c.check_subtype(a, b)),
+            Self::Inhabitable(t) => check!(c.check_inhabitable(t !0)),
+            Self::Universe(t) => check!(c.check_universe(t !0)),
+            Self::HasProof(t) => check!(c.prove(t !0)).map(|_| true),
+            Self::Subtype(a, b) => check!(c.check_subtype(a !0, b !0)),
             Self::Equal(a, b) => eq(a, b, context, checker),
             Self::HasType(a, b) => {
                 if let Term::Var {
@@ -796,7 +817,7 @@ impl Premise {
                 } = b
                     && context.iter().any(|(p, o)| p == name && o.is_none())
                 {
-                    let nt = check!(c.infer_type(a))?;
+                    let nt = check!(c.infer_type(a !0))?;
                     context.iter_mut().find(|(a, _)| *a == *name)?.1 = Some(nt);
                     Some(true)
                 } else if !has_free(a, context) && !has_free(b, context) {
@@ -806,7 +827,7 @@ impl Premise {
                 }
             }
             Self::Infer(a, b) => {
-                let tpa = check!(c.infer_type(a))?;
+                let tpa = check!(c.infer_type(a !0))?;
                 matching(&tpa, b, context, checker)
                 //eq(b, &nt, context, checker)
             }
