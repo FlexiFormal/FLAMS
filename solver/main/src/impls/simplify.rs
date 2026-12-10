@@ -687,13 +687,14 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
                     None
                 } else {
                     self.get_symbol_definiens(uri).inspect(|_| {
+                        tracing::debug!("{}Expanded definition for {}",self.indent_depth(),uri.name());
                         self.comment("expanded definition");
                     })
                 }
             }
             Term::Symbol { uri, .. } /*if expand == Expansion::Full*/ => {
                 self.get_symbol_definiens(uri).inspect(|_| {
-                    tracing::debug!("Expanded definition for {}",uri.name());
+                    tracing::debug!("{}Expanded definition for {}",self.indent_depth(),uri.name());
                     self.comment("expanded definition");
                 })
             }

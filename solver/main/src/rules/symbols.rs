@@ -66,9 +66,40 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
         println!(" - {:?}", p.debug_short());
     }
     */
+    let Some(Term::Application(_)) = params.last() else {
+        return;
+    };
+    // substitute variables
+    let mut counter = 0;
+    let used_vars = params
+        .iter()
+        .flat_map(|t| t.all_variables().into_iter().map(|v| v.0.name_id()))
+        .collect::<Vec<_>>();
+    let subst = used_vars
+        .iter()
+        .map(|v| {
+            counter += 1;
+            (
+                v.as_ref(),
+                Term::Var {
+                    variable: Variable::Name {
+                        name: format!("GMV!{counter}!").parse().expect("valid id"),
+                        notated: None,
+                    },
+                    presentation: None,
+                },
+            )
+        })
+        .collect::<Vec<_>>();
+    let params = params
+        .iter()
+        .map(|t| (t / &*subst).into_owned())
+        .collect::<Vec<_>>();
+
     let Some(Term::Application(concl)) = params.last() else {
         return;
     };
+
     let mut vars = Vec::new();
     let mut premises = Vec::with_capacity(params.len() - 1);
     for p in &params[..params.len() - 1] {
@@ -242,6 +273,7 @@ macro_rules! judg {
         )*
     };
 }
+
 judg! {
     GenericInhabitable(Term): InhabitableRule {
         fn applicable(&self, term: &Term) -> bool {
@@ -488,7 +520,23 @@ judg! {
             let ret = b.clone() / subst.as_slice();
             Some(ret)
         }
-    }=> slf { ftml_solver_trace::trace!("Dynamic Inference Rule") },
+    } => slf {
+        let mut ret = vec!["Dynamic rule: ".into()];
+        if !slf.premises.is_empty() {
+            ret.push("[ ".into());
+            let mut first = true;
+            for p in &slf.premises {
+                if !first {
+                    ret.push(", ".into());
+                }
+                first = false;
+                p.disps(&mut ret);
+            }
+            ret.push(" ] ".into());
+        }
+        ret.extend(["⊢ ".into(),slf.concl.0.clone().into(),"  :=>  ".into(),slf.concl.1.clone().into()]);
+        ret
+    },
 
     GenericTyping((Term,Term)): CheckingRule {
         fn applicable(&self, _: &CheckRef<'_, '_, Split>, term: &Term, tp: &Term) -> bool {
@@ -740,7 +788,7 @@ impl Premise {
                 .iter()
                 .filter_map(|(id, o)| o.as_ref().map(|t| (id.as_ref(), t)))
                 .collect::<Vec<_>>();
-            let nterm = term / subst.as_slice();
+            let nterm = term; // / subst.as_slice();
             let npattern = pattern / subst.as_slice();
             let all_vars = npattern
                 .free_variables()
@@ -753,7 +801,7 @@ impl Premise {
                 npattern.debug_short()
             ));
             let r = checker.scoped(|ch| {
-                ch.simplify_until(&nterm, |_, t| {
+                ch.simplify_until(nterm, |_, t| {
                     #[allow(clippy::option_if_let_else)]
                     if let Some(r) = Pattern::r#match(t, &npattern, &all_vars, true) {
                         for (name, nt) in all_vars.iter().zip(r) {
@@ -797,7 +845,7 @@ impl Premise {
             ($c:ident.$f:ident($($t:ident$(!$tk:literal)?),+) ) => {{
                 let subst = context.iter().filter_map(|(id,o)| o.as_ref().map(|t| (id.as_ref(),t))).collect::<Vec<_>>();
                 $(
-                    let $t = check!(@SUBST subst $t$(!$tk)?);//$t / subst.as_slice();
+                    let $t = $t / subst.as_slice(); //check!(@SUBST subst $t$(!$tk)?);//$t / subst.as_slice();
                 )*
                 checker.scoped(|$c| $c.$f($(&$t),*))
             }};
@@ -821,7 +869,7 @@ impl Premise {
                     context.iter_mut().find(|(a, _)| *a == *name)?.1 = Some(nt);
                     Some(true)
                 } else if !has_free(a, context) && !has_free(b, context) {
-                    check!(c.check_type(a, b))
+                    check!(c.check_type(a !0, b !0))
                 } else {
                     None
                 }

@@ -7,10 +7,14 @@ use crate::{
 
 impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     pub fn infer_type(&mut self, t: &'t Term) -> Option<Term> {
+        if let Term::Var { variable, .. } = t {
+            return self.infer_var_type(variable);
+        }
         tracing::debug!(
-            "{}Inferring type of {:?}",
+            "{}Inferring type of {:?} in context {:?}",
             self.indent_depth(),
-            t.debug_short()
+            t.debug_short(),
+            self.context
         );
         //println!(".");
         //crate::pause();

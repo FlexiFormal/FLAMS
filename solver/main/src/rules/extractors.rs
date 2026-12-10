@@ -27,6 +27,7 @@ pub const fn all_symbol_extractors<Split: SplitStrategy>() -> &'static [SymbolRu
         pwconj,
         reorder,
         of_type,
+        apply_bind,
         apply,
         lambda,
         pi,
@@ -328,6 +329,9 @@ rules! {
         rules.push_preparation(Box::new(typing::SimpleTypeOperatorRule(sym.uri.clone())));
         rules.push_inference(Box::new(typing::SimpleTypeOperatorRule(sym.uri.clone())));
         rules.push_simplification(Box::new(typing::SimpleTypeOperatorRule(sym.uri.clone())));
+    }
+    pub apply_bind("applybind") = (sym,rules) => {
+        rules.push_preparation(Box::new(typing::SimpleTypeOperatorRule(sym.uri.clone())));
     }
     pub apply = (sym,rules) => {
         rules.push_preparation(Box::new(pi::ApplyRule(sym.uri.clone())));

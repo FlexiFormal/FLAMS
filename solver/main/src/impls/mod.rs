@@ -13,7 +13,7 @@ mod typing;
 use crate::{
     CheckRef, Checker,
     context::{ContextBase, CowLike},
-    impls::solving::Solutions,
+    impls::solving::{Solutions, Solvable, is_solvable_var},
     judgment_cache::{JudgmentCache, JudgmentCacheBase, Judgments},
     split::{CancelToken, SplitStrategy},
     trace::{CheckLogCow, CheckingTask, PreCheckLog, RefCheckLog},
@@ -26,6 +26,30 @@ use smallvec::SmallVec;
 use std::{borrow::Cow, fmt::Write};
 
 const DEPTH_LIMIT: usize = 64;
+
+impl<'c, Split: SplitStrategy> CheckRef<'c, '_, Split> {
+    fn init_context(&mut self, task: &CheckingTask<'c>) {
+        for v in task.terms().iter().flat_map(|t| {
+            t.map_either(
+                |t| t.free_variables().into_iter(),
+                |(a, b)| a.free_variables().into_iter().chain(b.free_variables()),
+            )
+        }) {
+            if is_solvable_var(v).is_some() {
+                continue;
+            }
+            let tp = self
+                .infer_var_type_i(v)
+                .unwrap_or_else(|| self.new_solvable());
+            let df = self.get_var_definiens(v);
+            self.extend_context(ComponentVar {
+                var: v.clone(),
+                tp: Some(tp),
+                df,
+            });
+        }
+    }
+}
 
 impl<Split: SplitStrategy> Checker<Split> {
     pub(crate) fn wrap_task<'t, R: std::fmt::Debug + Clone + 'static, F>(
@@ -43,7 +67,7 @@ impl<Split: SplitStrategy> Checker<Split> {
         let cancel = CancelToken::default();
         let proof_state = ProverState::default();
         let mut judgment_cache = JudgmentCacheBase::default();
-        let rf = CheckRef {
+        let mut rf = CheckRef {
             top: self,
             messages: &mut messages,
             cancel: &cancel,
@@ -54,6 +78,7 @@ impl<Split: SplitStrategy> Checker<Split> {
             solutions: MutableRefList::new(&mut solutions),
             traced: true,
         };
+        rf.init_context(&task);
         let r = then(rf);
         let rl = MutableRefList::new(&mut solutions);
         let line = task

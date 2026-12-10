@@ -615,7 +615,7 @@ impl<Split: SplitStrategy> Checker<Split> {
                 let mut tp = self.wrap_none(Some(unks), |slf| slf.subst(tp)).1;
                 if tp.has_solvable() {
                     l.push(PreCheckLog::Msg(
-                        vec![format!("Unsolved unkowns remain: {:?}", tp.solvables()).into()],
+                        vec![format!("1 Unsolved unkowns remain: {:?}", tp.solvables()).into()],
                         ftml_solver_trace::MessageLevel::Failure,
                     ));
                     return Some(SymbolCheckResult::TypeOnly {
@@ -665,7 +665,7 @@ impl<Split: SplitStrategy> Checker<Split> {
 
         if df.has_solvable() {
             l.push(PreCheckLog::Msg(
-                vec![format!("Unsolved unkowns remain: {:?}", df.solvables()).into()],
+                vec![format!("2 Unsolved unkowns remain: {:?}", df.solvables()).into()],
                 ftml_solver_trace::MessageLevel::Failure,
             ));
             return SymbolCheckResult::DefiniensOnly {
@@ -683,7 +683,7 @@ impl<Split: SplitStrategy> Checker<Split> {
         if let Some(mut tp) = tp {
             if tp.has_solvable() {
                 l.push(PreCheckLog::Msg(
-                    vec![format!("Unsolved unkowns remain: {:?}", tp.solvables()).into()],
+                    vec![format!("3 Unsolved unkowns remain: {:?}", tp.solvables()).into()],
                     ftml_solver_trace::MessageLevel::Failure,
                 ));
                 return SymbolCheckResult::DefiniensOnly {
@@ -732,7 +732,7 @@ impl<Split: SplitStrategy> Checker<Split> {
 
         if tp.has_solvable() {
             l.push(PreCheckLog::Msg(
-                vec![format!("Unsolved unkowns remain: {:?}", tp.solvables()).into()],
+                vec![format!("4 Unsolved unkowns remain: {:?}", tp.solvables()).into()],
                 ftml_solver_trace::MessageLevel::Failure,
             ));
             return SymbolCheckResult::TypeOnly {
@@ -749,7 +749,7 @@ impl<Split: SplitStrategy> Checker<Split> {
         if let Some(mut df) = ndf {
             if df.has_solvable() {
                 l2.push(PreCheckLog::Msg(
-                    vec![format!("Unsolved unkowns remain: {:?}", df.solvables()).into()],
+                    vec![format!("5 Unsolved unkowns remain: {:?}", df.solvables()).into()],
                     ftml_solver_trace::MessageLevel::Failure,
                 ));
                 return SymbolCheckResult::Both {
@@ -807,7 +807,7 @@ impl<Split: SplitStrategy> Checker<Split> {
             let mut tp = self.wrap_none(Some(tunks), |slf| slf.subst(tp)).1;
             if tp.has_solvable() {
                 l.push(PreCheckLog::Msg(
-                    vec![format!("Unsolved unkowns remain: {:?}", tp.solvables()).into()],
+                    vec![format!("6 Unsolved unkowns remain: {:?}", tp.solvables()).into()],
                     ftml_solver_trace::MessageLevel::Failure,
                 ));
                 return SymbolCheckResult::TypeOnly {
@@ -837,11 +837,14 @@ impl<Split: SplitStrategy> Checker<Split> {
 
         if df.has_solvable() {
             l2.push(PreCheckLog::Msg(
-                vec![format!("Unsolved unkowns remain: {:?}", df.solvables()).into()], /*format!(
-                                                                                           "Unsolved unkowns remain in {:?}\n\n{unks:#?}",
-                                                                                           df.debug_short()
-                                                                                       )
-                                                                                       .into()*/
+                vec![
+                    format!("7 Unsolved unkowns remain: {:?}: ", df.solvables()).into(),
+                    df.into(),
+                ], /*format!(
+                       "Unsolved unkowns remain in {:?}\n\n{unks:#?}",
+                       df.debug_short()
+                   )
+                   .into()*/
                 ftml_solver_trace::MessageLevel::Failure,
             ));
             return SymbolCheckResult::Both {

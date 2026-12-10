@@ -43,7 +43,7 @@ fn main() {
     .stack_size(6 * 1024 * 1024)
     .spawn(move || {*/
     //pause();
-    let (i, t) = measure(check_selected); // //(topo_sort); //(check_all); //(check_subterm); //
+    let (i, t) = measure(check_selected); //(topo_sort); //(check_all); //(check_subterm); //
     println!("Checked {i} documents in {t}");
     /*println!(
         "minimal stack: {}",
@@ -147,9 +147,28 @@ fn check_selected() -> usize {
             }
         }
     check!(
+        "http://mathhub.info?a=FTML/demos&p=hol&d=def&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=syntax&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=judgments&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=objeq&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=objeq-refl&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=truth&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=forall&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=falsity&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=negation&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=exist&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=surjective&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=pred&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=judg-refl&l=en",
         "http://mathhub.info?a=FTML/demos&p=hol&d=conj&l=en",
-        //"http://mathhub.info?a=FTML/meta&d=Judgments&l=en",
-        //"http://mathhub.info?a=FTML/meta&d=Metatheory&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=impl&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=injective&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=infinite&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=eta-rule&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=equiv&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=disj&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=bijective&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=beta-rule&l=en",
         // FTML/math:
         /*
         "http://mathhub.info?a=FTML/math&p=numbers/nat&d=nat&l=en",
@@ -282,7 +301,7 @@ fn check_selected() -> usize {
         "http://mathhub.info?a=FTML/partial-orders&p=lattices/algebraic&d=join-has-glb&l=en",
         "http://mathhub.info?a=FTML/partial-orders&p=lattices/algebraic&d=order-lattice&l=en",
         "http://mathhub.info?a=FTML/partial-orders&p=lattices/algebraic&d=dual-lattice&l=en",
-        */
+         */
         /*
         "http://mathhub.info?a=FTML/demos&p=sqrt2&d=witness-notations&l=en",
         "http://mathhub.info?a=FTML/demos&p=sqrt2/numbertheory&d=divisibility&l=en",
@@ -349,12 +368,12 @@ fn check<Split: SplitStrategy>(solver: &mut Checker<Split>, s: &str) {
     v.checks = v
         .checks
         .into_iter()
-        /* .filter(|c| {
+        .filter(|c| {
             !matches!(
                 c,
                 CheckResult::Term { .. } | CheckResult::TermInhabitable { .. }
             )
-        })*/
+        })
         /* .map(|mut c| {
             c.filter_failures();
             c
@@ -368,6 +387,7 @@ fn check<Split: SplitStrategy>(solver: &mut Checker<Split>, s: &str) {
             pause();
         }
     }
+    // [FAILED] Unsolved unkowns remain: [SOLVE!2, SOLVE!3, SOLVE!4, SOLVE!5, SOLVE!6, SOLVE!7, SOLVE!8, SOLVE!9, SOLVE!10, SOLVE!11]
     //println!("{}", v.colored());
     //pause();
 
