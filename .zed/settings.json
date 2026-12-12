@@ -14,6 +14,7 @@
             "serde",
             "vectorsearch", // "tantivy", //
             "ssr", //"hydrate", //
+            //"utoipa",
             "img",
           ], // "all"*/
         },

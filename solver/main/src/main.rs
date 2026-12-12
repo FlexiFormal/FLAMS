@@ -36,6 +36,7 @@ fn main() {
     let _ = enable_ansi_support::enable_ansi_support();
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
+        .with_target(false)
         .init();
     GlobalBackend::initialize::<AllSyncEngine>(false);
     /*let _ = std::thread::Builder::new()
@@ -56,12 +57,12 @@ fn main() {
 }
 
 fn topo_sort() -> usize {
-    let alldocs = all_documents(|a| a.as_ref().starts_with("FTML/partial-orders"));
+    let alldocs = all_documents(|a| a.as_ref().starts_with("FTML/demos"));
     let mods = alldocs.iter().flat_map(|d| {
-        GlobalBackend
-            .get_document(d)
-            .expect("wut")
-            .dfs()
+        let Ok(d) = GlobalBackend.get_document(d) else {
+            return vec![];
+        };
+        d.dfs()
             .filter_map(|d| {
                 if let DocumentElementRef::Module { module, .. } = d {
                     Some(module.clone())
@@ -146,8 +147,30 @@ fn check_selected() -> usize {
             }
         }
     check!(
-        "http://mathhub.info?a=FTML/meta&d=Judgments&l=en",
-        "http://mathhub.info?a=FTML/meta&d=Metatheory&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=def&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=syntax&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=judgments&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=objeq&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=objeq-refl&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=truth&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=forall&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=falsity&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=negation&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=exist&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=surjective&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=pred&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=judg-refl&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=conj&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=impl&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=injective&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=infinite&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=eta-rule&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=equiv&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=disj&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=bijective&l=en",
+        "http://mathhub.info?a=FTML/demos&p=hol&d=beta-rule&l=en",
+        // FTML/math:
+        /*
         "http://mathhub.info?a=FTML/math&p=numbers/nat&d=nat&l=en",
         "http://mathhub.info?a=FTML/math&p=sets&d=set&l=en",
         "http://mathhub.info?a=FTML/math&p=numbers/nat&d=natrange&l=en",
@@ -186,8 +209,8 @@ fn check_selected() -> usize {
         "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction&d=true-introduction&l=en",
         "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction&d=false-elimination&l=en",
         "http://mathhub.info?a=FTML/math&p=propositions&d=implication&l=en",
-        "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction&d=implication-introduction&l=en",
         "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction&d=implication-elimination&l=en",
+        "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction&d=implication-introduction&l=en",
         "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction&d=negation-introduction&l=en",
         "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction&d=negation-elimination&l=en",
         "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction&d=conjunction-introduction&l=en",
@@ -217,38 +240,44 @@ fn check_selected() -> usize {
         "http://mathhub.info?a=FTML/math&d=propositions&l=en",
         "http://mathhub.info?a=FTML/math&p=relations&d=reflexive&l=en",
         "http://mathhub.info?a=FTML/math&p=relations&d=symmetric&l=en",
+        "http://mathhub.info?a=FTML/math&p=relations&d=antisymmetric&l=en",
         "http://mathhub.info?a=FTML/math&p=relations&d=transitive&l=en",
         "http://mathhub.info?a=FTML/math&p=relations&d=directed-graph&l=en",
         "http://mathhub.info?a=FTML/math&p=relations&d=graph&l=en",
-        "http://mathhub.info?a=FTML/math&p=relations&d=antisymmetric&l=en",
-        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=operation&l=en",
-        "http://mathhub.info?a=FTML/math&p=algebra&d=magma&l=en",
-        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=associative&l=en",
-        "http://mathhub.info?a=FTML/math&p=algebra&d=semigroup&l=en",
-        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=commutative&l=en",
-        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=idempotent&l=en",
-        "http://mathhub.info?a=FTML/math&p=algebra&d=semigroup-exts&l=en",
         "http://mathhub.info?a=FTML/math&d=relations&l=en",
         "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction/extensions&d=equality-transitive&l=en",
         "http://mathhub.info?a=FTML/math&p=proofs/natural-deduction/extensions&d=equality-symmetric&l=en",
         "http://mathhub.info?a=FTML/math&d=math&l=en",
         "http://mathhub.info?a=FTML/math&d=defeq&l=en",
-        "http://mathhub.info?a=FTML/math&d=prelude&l=en",
-        "http://mathhub.info?a=FTML/math&p=functions&d=pointwise&l=en",
-        "http://mathhub.info?a=FTML/math&p=functions/reals&d=pointwise-max&l=en",
-        "http://mathhub.info?a=FTML/math&p=categories&d=category&l=en",
-        "http://mathhub.info?a=FTML/math&p=categories&d=functor&l=en",
-        "http://mathhub.info?a=FTML/math&p=categories&d=natural-transformation&l=en",
-        "http://mathhub.info?a=FTML/math&p=categories&d=Cat&l=en",
+        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=operation&l=en",
+        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=associative&l=en",
+        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=commutative&l=en",
+        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=idempotent&l=en",
         "http://mathhub.info?a=FTML/math&p=algebra/operations&d=unit&l=en",
         "http://mathhub.info?a=FTML/math&p=algebra/operations&d=unit-is-unique&l=en",
+        "http://mathhub.info?a=FTML/math&p=algebra&d=magma&l=en",
+        "http://mathhub.info?a=FTML/math&p=algebra&d=semigroup&l=en",
         "http://mathhub.info?a=FTML/math&p=algebra&d=unital&l=en",
         "http://mathhub.info?a=FTML/math&p=algebra&d=monoid&l=en",
         "http://mathhub.info?a=FTML/math&p=algebra/operations&d=inverses&l=en",
         "http://mathhub.info?a=FTML/math&p=algebra&d=operations&l=en",
-        "http://mathhub.info?a=FTML/math&d=algebra&l=en",
+        "http://mathhub.info?a=FTML/math&p=algebra&d=semigroup-exts&l=en",
         "http://mathhub.info?a=FTML/math&p=algebra&d=group&l=en",
-        //
+        "http://mathhub.info?a=FTML/math&d=algebra&l=en",
+        "http://mathhub.info?a=FTML/math&d=prelude&l=en",
+        "http://mathhub.info?a=FTML/math&p=functions&d=surjective&l=en",
+        "http://mathhub.info?a=FTML/math&p=functions&d=pointwise&l=en",
+        "http://mathhub.info?a=FTML/math&p=functions/reals&d=pointwise-max&l=en",
+        "http://mathhub.info?a=FTML/math&p=functions&d=injective&l=en",
+        "http://mathhub.info?a=FTML/math&p=categories&d=category&l=en",
+        "http://mathhub.info?a=FTML/math&p=categories&d=functor&l=en",
+        "http://mathhub.info?a=FTML/math&p=categories&d=natural-transformation&l=en",
+        "http://mathhub.info?a=FTML/math&p=categories&d=Cat&l=en",
+        "http://mathhub.info?a=FTML/math&p=algebra/operations&d=neutral&l=en",
+         */
+        /*
+        "http://mathhub.info?a=FTML/partial-orders&d=partial-order&l=en",
+        "http://mathhub.info?a=FTML/partial-orders&d=strict-order&l=en",
         "http://mathhub.info?a=FTML/partial-orders&d=bounds&l=en",
         "http://mathhub.info?a=FTML/partial-orders&d=dual-partial-order&l=en",
         "http://mathhub.info?a=FTML/partial-orders&p=lemmata&d=glb-unique&l=en",
@@ -272,7 +301,9 @@ fn check_selected() -> usize {
         "http://mathhub.info?a=FTML/partial-orders&p=lattices/algebraic&d=join-has-glb&l=en",
         "http://mathhub.info?a=FTML/partial-orders&p=lattices/algebraic&d=order-lattice&l=en",
         "http://mathhub.info?a=FTML/partial-orders&p=lattices/algebraic&d=dual-lattice&l=en",
-        //
+         */
+        /*
+        "http://mathhub.info?a=FTML/demos&p=sqrt2&d=witness-notations&l=en",
         "http://mathhub.info?a=FTML/demos&p=sqrt2/numbertheory&d=divisibility&l=en",
         "http://mathhub.info?a=FTML/demos&p=sqrt2/numbertheory&d=coprimality&l=en",
         "http://mathhub.info?a=FTML/demos&p=sqrt2/rationals&d=rational&l=en",
@@ -305,6 +336,7 @@ fn check_selected() -> usize {
         "http://mathhub.info?a=FTML/demos&p=sqrt2/arithmetic&d=nat-case-split&l=en",
         "http://mathhub.info?a=FTML/demos&p=sqrt2/arithmetic&d=mult-associative&l=en",
         "http://mathhub.info?a=FTML/demos&p=sqrt2&d=all&l=en",
+         */
     )
     //}
 }
@@ -336,7 +368,12 @@ fn check<Split: SplitStrategy>(solver: &mut Checker<Split>, s: &str) {
     v.checks = v
         .checks
         .into_iter()
-        .filter(|c| !matches!(c, CheckResult::Term { .. }))
+        .filter(|c| {
+            !matches!(
+                c,
+                CheckResult::Term { .. } | CheckResult::TermInhabitable { .. }
+            )
+        })
         /* .map(|mut c| {
             c.filter_failures();
             c
@@ -350,6 +387,7 @@ fn check<Split: SplitStrategy>(solver: &mut Checker<Split>, s: &str) {
             pause();
         }
     }
+    // [FAILED] Unsolved unkowns remain: [SOLVE!2, SOLVE!3, SOLVE!4, SOLVE!5, SOLVE!6, SOLVE!7, SOLVE!8, SOLVE!9, SOLVE!10, SOLVE!11]
     //println!("{}", v.colored());
     //pause();
 

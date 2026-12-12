@@ -171,7 +171,8 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
             return Some(r);
         }
         tracing::debug!(
-            "Fully Simplifying {:?} (expand:{expand:?})",
+            "{}Fully Simplifying {:?} (expand:{expand:?})",
+            self.indent_depth(),
             term.debug_short()
         );
         if
@@ -357,6 +358,11 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
             }),
             None => {
                 self.failure("No rule applicable (1)");
+                tracing::debug!(
+                    "{}Final simplification: {:?}",
+                    self.indent_depth(),
+                    term.debug_short()
+                );
                 //println!("Here: {}", term.debug_short());
                 None
             }
@@ -681,12 +687,14 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
                     None
                 } else {
                     self.get_symbol_definiens(uri).inspect(|_| {
+                        tracing::debug!("{}Expanded definition for {}",self.indent_depth(),uri.name());
                         self.comment("expanded definition");
                     })
                 }
             }
             Term::Symbol { uri, .. } /*if expand == Expansion::Full*/ => {
                 self.get_symbol_definiens(uri).inspect(|_| {
+                    tracing::debug!("{}Expanded definition for {}",self.indent_depth(),uri.name());
                     self.comment("expanded definition");
                 })
             }
@@ -891,7 +899,11 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
             }
         }
         let r = def / &*substs;
-        tracing::debug!("Unapplied implicits: {:?}", r.debug_short());
+        tracing::trace!(
+            "{}Unapplied implicits: {:?}",
+            self.indent_depth(),
+            r.debug_short()
+        );
         Ok(Some(r.into_owned()))
     }
 }

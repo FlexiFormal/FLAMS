@@ -262,7 +262,7 @@ pub async fn index() -> Result<(Vec<Institution>, Vec<ArchiveIndex>), ServerFnEr
 }
 
 #[cfg(feature = "ssr")]
-mod server {
+pub mod server {
     use flams_backend_types::archives::{ArchiveData, ArchiveGroupData, DirectoryData, FileData};
     use flams_math_archives::{
         Archive, BuildableArchive, LocallyBuilt, MathArchive,

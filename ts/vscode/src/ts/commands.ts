@@ -454,6 +454,9 @@ export function openIframe(
 }
 
 function iframeHtml(url: string, title: string): string {
+    if (url.endsWith('/')) {
+       url = url.slice(0,url.length - 1); 
+    }
     return `
   <!DOCTYPE html>
   <html>

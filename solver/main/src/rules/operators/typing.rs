@@ -15,7 +15,7 @@ pub struct SimpleTypeOperatorRule(pub SymbolUri);
 
 impl SizedSolverRule for SimpleTypeOperatorRule {
     fn priority(&self) -> isize {
-        100_000
+        100_010
     }
     fn display(&self) -> Vec<crate::trace::Displayable> {
         ftml_solver_trace::trace!(&self.0, " is a typing operator")

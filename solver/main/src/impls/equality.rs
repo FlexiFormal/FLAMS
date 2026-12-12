@@ -58,7 +58,8 @@ fn same_shape(lhs: &Term, rhs: &Term) -> bool {
 impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     pub fn check_equality(&mut self, lhs: &'t Term, rhs: &'t Term) -> Option<bool> {
         tracing::debug!(
-            "Checking equality {:?}   ==   {:?}",
+            "{}Checking equality {:?}   ==   {:?}",
+            self.indent_depth(),
             lhs.debug_short(),
             rhs.debug_short()
         );
@@ -121,7 +122,7 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     }
 
     fn congruence(&mut self, lhs: &'t Term, rhs: &'t Term) -> Option<bool> {
-        tracing::debug!("Trying congruence");
+        tracing::trace!("Trying congruence");
         let Some((lhs, rhs)) = self.simplify_until_two(lhs, rhs, |_, lhs, rhs| {
             lhs.unapply_implicits(false).is_some()
                 || rhs.unapply_implicits(false).is_some()

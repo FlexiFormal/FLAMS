@@ -13,7 +13,8 @@ use smallvec::SmallVec;
 impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     pub fn check_type(&mut self, tm: &'t Term, tp: &'t Term) -> Option<bool> {
         tracing::debug!(
-            "Checking Typing {:?}   ::   {:?}",
+            "{}Checking Typing {:?}   ::   {:?}",
+            self.indent_depth(),
             tm.debug_short(),
             tp.debug_short()
         );
@@ -25,7 +26,8 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
 
     pub fn check_subtype(&mut self, sub: &'t Term, sup: &'t Term) -> Option<bool> {
         tracing::debug!(
-            "Checking Subtyping {:?}   <:   {:?}",
+            "{}Checking Subtyping {:?}   <:   {:?}",
+            self.indent_depth(),
             sub.debug_short(),
             sup.debug_short()
         );
@@ -37,7 +39,11 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     }
 
     pub fn check_inhabitable(&mut self, t: &'t Term) -> Option<bool> {
-        tracing::debug!("Checking Inhabitability of {:?}", t.debug_short());
+        tracing::debug!(
+            "{}Checking Inhabitability of {:?}",
+            self.indent_depth(),
+            t.debug_short()
+        );
         if t.has_solvable() {
             let nt = self.subst(t.clone());
             self.scoped(|slf| {
@@ -53,7 +59,11 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     }
 
     pub fn check_universe(&mut self, t: &'t Term) -> Option<bool> {
-        tracing::debug!("Checking Universe {:?}", t.debug_short());
+        tracing::debug!(
+            "{}Checking Universe {:?}",
+            self.indent_depth(),
+            t.debug_short()
+        );
         //self.wrap_check(CheckingTask::Universe(t), |slf| slf.check_universe_i(t))
         if t.has_solvable() {
             let nt = self.subst(t.clone());
@@ -112,7 +122,7 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     pub(crate) fn check_subtype_i(&mut self, sub: &'t Term, sup: &'t Term) -> Option<bool> {
         if sub.alpha_equal(sup) {
             self.comment("trivial");
-            tracing::debug!("trivial");
+            tracing::trace!("trivial");
             return Some(true);
         }
         if let Some(unk) = sub.is_solvable() {
@@ -135,7 +145,7 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
                 if opt.is_some() {
                     return opt;
                 }
-                tracing::debug!("Proving subtyping failed; Falling back to checking equality");
+                tracing::trace!("Proving subtyping failed; Falling back to checking equality");
                 match self.traced(
                     CheckingTask::Strategy(
                         "Proving subtyping failed; Falling back to checking equality",
@@ -152,19 +162,19 @@ impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
             either::Right((sub, sup)) => {
                 if sub.alpha_equal(&sup) {
                     self.comment("trivial");
-                    tracing::debug!("trivial");
+                    tracing::trace!("trivial");
                     return Some(true);
                 }
                 self.scoped(|slf| {
                     if let Some(unk) = sub.is_solvable() {
-                        tracing::debug!("solving");
+                        tracing::trace!("solving");
                         return slf.solve_upper_bound(unk, &sup);
                     }
                     if let Some(unk) = sup.is_solvable() {
-                        tracing::debug!("solving");
+                        tracing::trace!("solving");
                         return slf.solve_lower_bound(unk, &sub);
                     }
-                    tracing::debug!("Proving subtyping failed; Falling back to checking equality");
+                    tracing::trace!("Proving subtyping failed; Falling back to checking equality");
                     match slf.traced(
                         CheckingTask::Strategy(
                             "Proving subtyping failed; Falling back to checking equality",

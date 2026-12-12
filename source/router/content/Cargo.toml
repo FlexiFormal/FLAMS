@@ -7,6 +7,7 @@ edition = "2024"
 workspace = true
 
 [features]
+#utoipa = ["ssr","dep:utoipa","dep:axum","ftml-uris/utoipa","ftml-ontology/utoipa"]#,"dep:utoipa-axum","dep:utoipa-swagger-ui"]
 ssr = [
     "leptos/ssr",
     "ftml-component-utils/ssr",
@@ -70,3 +71,9 @@ paste = { workspace = true, optional = true }
 smallvec = { workspace = true, optional = true }
 leptos_axum = { workspace = true, optional = true }
 http = { workspace = true, optional = true }
+
+
+#utoipa = { workspace = true, optional = true }
+#utoipa-swagger-ui = { workspace = true, optional = true }
+#utoipa-axum = { workspace = true, optional = true }
+#axum = { workspace = true, optional = true,features=["macros"] }

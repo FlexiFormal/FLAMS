@@ -87,7 +87,7 @@ rules! {
     inference = InferenceRule(
         sequences::SeqIndexRule,
         sequences::SeqInferenceRule,
-        sequences::fold::FoldInferenceRule,
+        sequences::fold::FoldRule,
         sequences::SeqConcatInferenceRule,
         operators::numbers::NumberTypes,
         implicits::ImplicitRule,
@@ -106,6 +106,7 @@ rules! {
     inhabitable = InhabitableRule(
         sequences::SeqUniverseRule,
         super::impls::records::RecordRule,
+        sequences::fold::FoldRule,
         CommentRule,
     ),
     equality = EqualityRule(
@@ -377,9 +378,8 @@ impl<Split: SplitStrategy> SimplificationRule<Split> for MorphismRule {
         mut checker: CheckRef<'_, '_, Split>,
         t: &Term,
     ) -> Result<Term, Option<TermPath>> {
-        tracing::debug!("Morphism? {:?}", t.debug_short());
         let (m, arg) = Self::is_morphism_appl(t, &mut checker).ok_or(None)?;
-        tracing::debug!("Applying morphism to {:?}", arg.debug_short());
+        tracing::trace!("Applying morphism to {:?}", arg.debug_short());
         m.apply(arg, &mut |s| {
             checker
                 .top
@@ -391,7 +391,7 @@ impl<Split: SplitStrategy> SimplificationRule<Split> for MorphismRule {
                 //println!("Not applicable: {} to {:?}", m.uri, arg.debug_short());
                 Err(None)
             } else {
-                tracing::debug!("Result: {:?}", a.debug_short());
+                //tracing::debug!("Result: {:?}", a.debug_short());
                 Ok(a.into_owned())
             }
         })

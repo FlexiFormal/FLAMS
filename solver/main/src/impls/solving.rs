@@ -112,14 +112,14 @@ pub struct Solvable {
     pub(crate) name: Id,
     solution: BoundedValue,
     context: Vec<ComponentVar>,
-    tp: BoundedValue,
+    tp: Option<either::Either<Id, Term>>,
 }
 impl Solvable {
     pub(crate) fn new(name: Id, context: impl Iterator<Item = ComponentVar>) -> Self {
         Self {
             name,
             solution: BoundedValue::None,
-            tp: BoundedValue::None,
+            tp: None,
             context: context.collect(),
         }
     }
@@ -196,7 +196,7 @@ impl Merge for Solutions {
 }
 impl std::hash::Hash for Solutions {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        for s in self.0.iter() {
+        for s in &self.0 {
             s.hash(state);
         }
     }
@@ -226,9 +226,7 @@ impl MutableRefList<'_, Solutions> {
     fn set_solution(&mut self, name: Id, solution: Term) {
         let (tp, context) = self
             .get_solvable(&name)
-            .map_or((BoundedValue::None, Vec::new()), |e| {
-                (e.tp.clone(), e.context.clone())
-            });
+            .map_or((None, Vec::new()), |e| (e.tp.clone(), e.context.clone()));
         self.0.remove(&name);
 
         let ne = Solvable {
@@ -248,7 +246,7 @@ impl MutableRefList<'_, Solutions> {
         let ne = Solvable {
             name,
             solution,
-            tp: BoundedValue::Solved(tp),
+            tp: Some(either::Right(tp)),
             context,
         };
 
@@ -346,10 +344,15 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     #[must_use]
     pub fn new_solvable(&mut self) -> Term {
         let name = self.top.new_solvable();
+        //self.comment(format!("NEW SOLVABLE {name}"));
         self.add_solvable(name.clone());
         apply_solvable(name, self.context.as_ref().iter().map(|cv| cv.var.clone()))
     }
     pub(crate) fn solve_equality(&mut self, unk: &Id, solution: &Term) -> Option<bool> {
+        /*if solution.is_solvable().is_some_and(|s| s == unk) {
+            // hack?
+            return Some(true);
+        }*/
         self.comment(format!("solving unknown {unk}"));
         let Some(unks) = self.get_solvable(unk) else {
             self.failure("Unknown unknown!");
@@ -385,7 +388,11 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     }
 
     pub(crate) fn solve_upper_bound(&mut self, unk: &Id, bound: &Term) -> Option<bool> {
-        tracing::debug!("Solving upper bound");
+        /*if bound.is_solvable().is_some_and(|s| s == unk) {
+            // hack?
+            return Some(true);
+        }*/
+        tracing::debug!("{}Solving upper bound", self.indent_depth());
         self.comment(format!("solving boundaries of unknown {unk}"));
         let Some(unks) = self.get_solvable(unk) else {
             self.failure("Unknown unknown!");
@@ -446,7 +453,11 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     }
 
     pub(crate) fn solve_lower_bound(&mut self, unk: &Id, bound: &Term) -> Option<bool> {
-        tracing::debug!("Solving lower bound");
+        /*if bound.is_solvable().is_some_and(|s| s == unk) {
+            // hack?
+            return Some(true);
+        }*/
+        tracing::debug!("{}Solving lower bound", self.indent_depth());
         self.comment(format!("solving boundaries of unknown {unk}"));
         let Some(unks) = self.get_solvable(unk) else {
             self.failure("Unknown unknown!");
@@ -532,9 +543,18 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
     }
 
     pub(crate) fn get_solvable_type(&mut self, name: &Id) -> Term {
-        let ctx = if let Some(s) = self.get_solvable(name) {
-            if let BoundedValue::Solved(t) = &s.tp {
-                return t.clone();
+        let orig = self.get_solvable(name);
+        let ctx = if let Some(s) = orig {
+            match &s.tp {
+                Some(either::Right(t)) => return t.clone(),
+                Some(either::Left(id)) => {
+                    if let Some(s) = self.get_solvable(id) {
+                        return s.solution().cloned().unwrap_or_else(|| {
+                            apply_solvable(id.clone(), s.context.iter().map(|cv| cv.var.clone()))
+                        });
+                    }
+                }
+                _ => (),
             }
             Some(
                 s.context
@@ -548,6 +568,11 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
         };
         let ctx = ctx.unwrap_or(Vec::new());
         let tp_name = self.top.new_solvable();
+        if let Some(orig) = orig {
+            let mut orig = orig.clone();
+            orig.tp = Some(either::Left(tp_name.clone()));
+            self.solutions.0.insert(orig);
+        }
         self.solutions
             .0
             .insert(Solvable::new(tp_name.clone(), ctx.iter().cloned()));
@@ -584,7 +609,11 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
         };
         let solution = self.subst(solution);
         if solution.has_free_such_that(|v| v.name() == name.as_ref()) {
-            tracing::debug!("Circular solution! {:?}", solution.debug_short());
+            tracing::debug!(
+                "{}Circular solution! {:?}",
+                self.indent_depth(),
+                solution.debug_short()
+            );
             self.failure(format!("Circular solution: {:?}", solution.debug_short()));
             return None;
         }
@@ -600,7 +629,11 @@ impl<Split: SplitStrategy> CheckRef<'_, '_, Split> {
                 None,
             ))
         };
-        tracing::debug!("solving {name} as {:?}", solution.debug_short());
+        tracing::debug!(
+            "{}solving {name} as {:?}",
+            self.indent_depth(),
+            solution.debug_short()
+        );
         self.comment(format!("Solved {name} as {:?}", solution.debug_short()));
         /*if let BoundedValue::Solved(tp) = tp {
             self.comment("Checking against previous type solution");

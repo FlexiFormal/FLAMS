@@ -1102,6 +1102,24 @@ impl From<usize> for Displayable {
 }
 
 #[cfg(feature = "full")]
+impl<'t> CheckingTask<'t> {
+    #[must_use]
+    pub const fn terms(&self) -> Option<either::Either<&'t Term, (&'t Term, &'t Term)>> {
+        match self {
+            Self::Equality(a, b) | Self::HasType(a, b) | Self::Subtype(a, b) => {
+                Some(either::Right((a, b)))
+            }
+            Self::Inference(t)
+            | Self::Inhabitable(t)
+            | Self::Proving(t)
+            | Self::Simplify(t)
+            | Self::Universe(t) => Some(either::Left(t)),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(feature = "full")]
 #[macro_export]
 macro_rules! trace {
     ($($e:expr),* $(,)? ) => {

@@ -447,7 +447,7 @@ ftml_uris::compfun! {
 }
 
 #[cfg(feature = "ssr")]
-mod server {
+pub mod server {
     use crate::ssr::insert_base_url;
     use flams_math_archives::backend::{GlobalBackend, LocalBackend};
     use flams_system::{TokioEngine, backend::backend};

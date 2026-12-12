@@ -1,3 +1,4 @@
+mod apidoc;
 pub mod files;
 pub mod lsp;
 
@@ -19,7 +20,7 @@ use http::{StatusCode, Uri};
 use leptos::prelude::*;
 use leptos_axum::{LeptosRoutes, generate_route_list};
 use leptos_meta::HashedStylesheet;
-use tower::{ServiceBuilder, ServiceExt};
+use tower::{Layer, ServiceBuilder, ServiceExt};
 use tower_sessions::{Expiry, MemoryStore};
 use tracing::{Instrument, instrument};
 
@@ -93,7 +94,7 @@ async fn run_i(port_channel: Option<tokio::sync::watch::Sender<Option<u16>>>) {
 
     let has_gl = state.oauth.is_some();
 
-    let mut app = axum::Router::<ServerState>::new()
+    let mut app = apidoc::get_openapi() //axum::Router::<ServerState>::new()
         .route("/ws/log", axum::routing::get(ws::LogSocket::ws_handler))
         .route("/ws/queue", axum::routing::get(ws::QueueSocket::ws_handler))
         //.route("/ws/mathjx", axum::routing::get(ws::TeXSocket::handler))
@@ -135,6 +136,7 @@ async fn run_i(port_channel: Option<tokio::sync::watch::Sender<Option<u16>>>) {
         )
         .layer(tower_http::trace::TraceLayer::new_for_http().make_span_with(SpanLayer));
     let app: Router<()> = app.with_state(state);
+    let app = tower_http::normalize_path::NormalizePathLayer::trim_trailing_slash().layer(app);
 
     if let Some(channel) = port_channel {
         channel
@@ -146,7 +148,9 @@ async fn run_i(port_channel: Option<tokio::sync::watch::Sender<Option<u16>>>) {
 
     axum::serve(
         listener,
-        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        axum::ServiceExt::<axum::extract::Request>::into_make_service_with_connect_info::<
+            std::net::SocketAddr,
+        >(app), //app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .into_future()
     //.instrument(span)

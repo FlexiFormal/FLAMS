@@ -48,7 +48,8 @@ uri! {
     SIMPLIFY = "simplifies to",
     EQUAL = "equal to",
     BINDS = "binds",
-    PROOF_BARRIER = "proof barrier"
+    PROOF_BARRIER = "proof barrier",
+    INFER = "has inferred type"
 }
 
 pub trait GenericJudgment: SizedSolverRule {
@@ -65,16 +66,47 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
         println!(" - {:?}", p.debug_short());
     }
     */
+    let Some(Term::Application(_)) = params.last() else {
+        return;
+    };
+    // substitute variables
+    let mut counter = 0;
+    let used_vars = params
+        .iter()
+        .flat_map(|t| t.all_variables().into_iter().map(|v| v.0.name_id()))
+        .collect::<Vec<_>>();
+    let subst = used_vars
+        .iter()
+        .map(|v| {
+            counter += 1;
+            (
+                v.as_ref(),
+                Term::Var {
+                    variable: Variable::Name {
+                        name: format!("GMV!{counter}!").parse().expect("valid id"),
+                        notated: None,
+                    },
+                    presentation: None,
+                },
+            )
+        })
+        .collect::<Vec<_>>();
+    let params = params
+        .iter()
+        .map(|t| (t / &*subst).into_owned())
+        .collect::<Vec<_>>();
+
     let Some(Term::Application(concl)) = params.last() else {
         return;
     };
+
     let mut vars = Vec::new();
     let mut premises = Vec::with_capacity(params.len() - 1);
     for p in &params[..params.len() - 1] {
         if let Some(p) = Premise::parse(p, &mut vars) {
             premises.push(p);
         } else {
-            tracing::debug!("Invalid premise: {:?}", p.debug_short());
+            tracing::trace!("Invalid premise: {:?}", p.debug_short());
             return;
         }
     }
@@ -82,7 +114,7 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
     if let [Argument::Simple(t)] = &*concl.arguments {
         if concl.head.is(&*INH) {
             Pattern::from_with_vars(t, true, &mut vars);
-            tracing::debug!("New dynamic inhabitability rule: {:?}", t.debug_short());
+            tracing::trace!("New dynamic inhabitability rule: {:?}", t.debug_short());
             rules.push_inhabitable(Box::new(GenericInhabitable {
                 vars: vars.into_boxed_slice(),
                 premises: premises.into_boxed_slice(),
@@ -90,7 +122,7 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
             }));
         } else if concl.head.is(&*UNIV) {
             Pattern::from_with_vars(t, true, &mut vars);
-            tracing::debug!("New dynamic universe rule: {:?}", t.debug_short());
+            tracing::trace!("New dynamic universe rule: {:?}", t.debug_short());
             rules.push_universe(Box::new(GenericUniverse {
                 vars: vars.into_boxed_slice(),
                 premises: premises.into_boxed_slice(),
@@ -98,7 +130,7 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
             }));
         } else if concl.head.is(&*HAS_PROOF) {
             Pattern::from_with_vars(t, true, &mut vars);
-            tracing::debug!("New dynamic provability rule: {:?}", t.debug_short());
+            tracing::trace!("New dynamic provability rule: {:?}", t.debug_short());
             rules.push_proof(Box::new(GenericProof {
                 vars: vars.into_boxed_slice(),
                 premises: premises.into_boxed_slice(),
@@ -109,7 +141,7 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
         if concl.head.is(&*HAS_TYPE) {
             Pattern::from_with_vars(a, true, &mut vars);
             Pattern::from_with_vars(b, true, &mut vars);
-            tracing::debug!(
+            tracing::trace!(
                 "New dynamic typing rule: {:?}  :  {:?}",
                 a.debug_short(),
                 b.debug_short()
@@ -119,10 +151,23 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
                 premises: premises.into_boxed_slice(),
                 concl: (a.clone(), b.clone()),
             }));
+        } else if concl.head.is(&*INFER) {
+            Pattern::from_with_vars(a, true, &mut vars);
+            Pattern::from_with_vars(b, true, &mut vars);
+            tracing::trace!(
+                "New dynamic inference rule: {:?}  :=>  {:?}",
+                a.debug_short(),
+                b.debug_short()
+            );
+            rules.push_inference(Box::new(GenericInference {
+                vars: vars.into_boxed_slice(),
+                premises: premises.into_boxed_slice(),
+                concl: (a.clone(), b.clone()),
+            }));
         } else if concl.head.is(&*SUBTYPE) {
             Pattern::from_with_vars(a, true, &mut vars);
             Pattern::from_with_vars(b, true, &mut vars);
-            tracing::debug!(
+            tracing::trace!(
                 "New dynamic subtyping rule: {:?}  <:  {:?}",
                 a.debug_short(),
                 b.debug_short()
@@ -135,7 +180,7 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
         } else if concl.head.is(&*SIMPLIFY) {
             Pattern::from_with_vars(a, true, &mut vars);
             Pattern::from_with_vars(b, true, &mut vars);
-            tracing::debug!(
+            tracing::trace!(
                 "New dynamic simplification rule: {:?}  -->  {:?}",
                 a.debug_short(),
                 b.debug_short()
@@ -148,7 +193,7 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
         } else if concl.head.is(&*EQUAL) {
             Pattern::from_with_vars(a, true, &mut vars);
             Pattern::from_with_vars(b, true, &mut vars);
-            tracing::debug!(
+            tracing::trace!(
                 "New dynamic equality rule: {:?}  ==  {:?}",
                 a.debug_short(),
                 b.debug_short()
@@ -163,7 +208,7 @@ pub fn parse<Split: SplitStrategy>(params: &[Term], rules: &mut RuleSet<Split>) 
         {
             let b = undo_implicits(b).unwrap_or_else(|| b.clone());
             Pattern::from_with_vars(&b, true, &mut vars);
-            tracing::debug!("New dynamic preparation rule: {:?}", b.debug_short());
+            tracing::trace!("New dynamic preparation rule: {:?}", b.debug_short());
             rules.push_preparation(Box::new(GenericBindPrep {
                 vars: vars.into_boxed_slice(),
                 premises: premises.into_boxed_slice(),
@@ -228,6 +273,7 @@ macro_rules! judg {
         )*
     };
 }
+
 judg! {
     GenericInhabitable(Term): InhabitableRule {
         fn applicable(&self, term: &Term) -> bool {
@@ -434,6 +480,64 @@ judg! {
 
     } => slf { ftml_solver_trace::trace!("Dynamic Rule") },
 
+    GenericInference((Term,Term)): InferenceRule {
+
+        // TODO: replace *all* variables *everywhere* so they don't clash with any free variables
+        // of the terms! Capture avoidance fails *across* premises:
+        // e.g.:
+        // vars: [f, A, B, a],
+        // premises: [
+        //      Infer(V(f), OMA(fntp,[V(A),V(B)]),
+        //      HasType(V(a), V(A)),
+        //      HasType(V(A), type),
+        //      HasType(V(B), type)
+        // ],
+        // conclusion: OMA(f,a)
+        // for
+        // t = OMA(f',a) with f' : OMA(fntp,[V(SOLVE!5)[[V(f)]], V(SOLVE!6)[[V(f)]]]
+        // ==> substitutes f/f' in  V(SOLVE!5)[[V(f)]]!!
+
+        fn applicable(&self, term: &Term) -> bool {
+            let (a,_) = &self.concl;
+            Pattern::r#match(term, a, &self.vars, true).is_some()
+        }
+        fn infer<'t>(&self, mut checker: CheckRef<'t, '_, Split>, term: &'t Term) -> Option<Term> {
+            tracing::debug!("{}Generic Inference Rule {self:?}  for  {}",checker.indent_depth(),term.debug_short());
+            let (a,b) = &self.concl;
+            let mut vars: Vec<Option<Cow<'t, _>>> = vec![None; self.vars.len()];
+            Pattern::match_i(term,a,&self.vars,true,&mut vars,&mut Alpha::new())?;
+            let mut conc = self.vars.iter().cloned().zip(vars.into_iter().map(|o| o.map(Cow::into_owned))).collect::<Vec<_>>();
+            for (i,p) in self.premises.iter().enumerate() {
+                checker.comment(format!("Premise {}",i+1));
+                if p.check(&mut conc, &mut checker) != Some(true) { return None;}
+            }
+            if conc.iter().any(|(v,o)| !is_solvable_id(v) && o.is_none()) {return None}
+            let subst = conc.iter().filter_map(|(v,o)| if is_solvable_id(v) && o.is_none() {
+                let var = Variable::Name { name: v.clone(), notated: None };
+                let slv = checker.scoped(|checker| checker.infer_var_type(&var)).unwrap_or_else(|| checker.new_solvable());
+                Some((v.as_ref(),Cow::Owned(slv)))
+            } else {o.as_ref().map(|t| (v.as_ref(),Cow::Borrowed(t)))}).collect::<Vec<_>>();
+            let ret = b.clone() / subst.as_slice();
+            Some(ret)
+        }
+    } => slf {
+        let mut ret = vec!["Dynamic rule: ".into()];
+        if !slf.premises.is_empty() {
+            ret.push("[ ".into());
+            let mut first = true;
+            for p in &slf.premises {
+                if !first {
+                    ret.push(", ".into());
+                }
+                first = false;
+                p.disps(&mut ret);
+            }
+            ret.push(" ] ".into());
+        }
+        ret.extend(["⊢ ".into(),slf.concl.0.clone().into(),"  :=>  ".into(),slf.concl.1.clone().into()]);
+        ret
+    },
+
     GenericTyping((Term,Term)): CheckingRule {
         fn applicable(&self, _: &CheckRef<'_, '_, Split>, term: &Term, tp: &Term) -> bool {
             let (a,b) = &self.concl;
@@ -446,6 +550,7 @@ judg! {
                 term: &'t Term,
                 tp: &'t Term,
         ) -> Option<bool> {
+            tracing::debug!("{}Dynamic Rule {self:?}",checker.indent_depth());
             let (a,b) = &self.concl;
             let mut vars: Vec<Option<Cow<'t, _>>> = vec![None; self.vars.len()];
             Pattern::match_i(term,a,&self.vars,true,&mut vars,&mut Alpha::new())?;
@@ -587,6 +692,7 @@ pub enum Premise {
     Universe(Term),
     HasProof(Term),
     HasType(Term, Term),
+    Infer(Term, Term),
     Subtype(Term, Term),
     Equal(Term, Term),
 }
@@ -600,6 +706,12 @@ impl Premise {
                 "⊢".into(),
                 t1.clone().into(),
                 " : ".into(),
+                t2.clone().into(),
+            ]),
+            Self::Infer(t1, t2) => target.extend([
+                "⊢".into(),
+                t1.clone().into(),
+                " :=> ".into(),
                 t2.clone().into(),
             ]),
             Self::Subtype(t1, t2) => target.extend([
@@ -636,6 +748,10 @@ impl Premise {
                 Pattern::from_with_vars(a, true, vars);
                 Pattern::from_with_vars(b, true, vars);
                 Some(Self::HasType(a.clone(), b.clone()))
+            } else if p.head.is(&*INFER) {
+                Pattern::from_with_vars(a, true, vars);
+                Pattern::from_with_vars(b, true, vars);
+                Some(Self::Infer(a.clone(), b.clone()))
             } else if p.head.is(&*SUBTYPE) {
                 Pattern::from_with_vars(a, true, vars);
                 Pattern::from_with_vars(b, true, vars);
@@ -662,61 +778,86 @@ impl Premise {
                     .all(|(a, b)| a.as_ref() != v.name() || b.is_none())
             })
         }
+        fn matching<Split: SplitStrategy>(
+            term: &Term,
+            pattern: &Term,
+            context: &mut [(Id, Option<Term>)],
+            checker: &mut CheckRef<'_, '_, Split>,
+        ) -> Option<bool> {
+            let subst = context
+                .iter()
+                .filter_map(|(id, o)| o.as_ref().map(|t| (id.as_ref(), t)))
+                .collect::<Vec<_>>();
+            let nterm = term; // / subst.as_slice();
+            let npattern = pattern / subst.as_slice();
+            let all_vars = npattern
+                .free_variables()
+                .iter()
+                .map(|v| v.name_id().into_owned())
+                .collect::<SmallVec<_, 2>>();
+            checker.comment(format!(
+                "matching {:?} against {:?}",
+                nterm.debug_short(),
+                npattern.debug_short()
+            ));
+            let r = checker.scoped(|ch| {
+                ch.simplify_until(nterm, |_, t| {
+                    #[allow(clippy::option_if_let_else)]
+                    if let Some(r) = Pattern::r#match(t, &npattern, &all_vars, true) {
+                        for (name, nt) in all_vars.iter().zip(r) {
+                            if let Some((_, t @ None)) =
+                                context.iter_mut().find(|(a, _)| *a == *name)
+                            {
+                                *t = nt.map(Cow::into_owned);
+                            }
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                })
+                .is_some()
+            });
+            if r { Some(true) } else { None }
+        }
+        fn eq<Split: SplitStrategy>(
+            a: &Term,
+            b: &Term,
+            context: &mut [(Id, Option<Term>)],
+            checker: &mut CheckRef<'_, '_, Split>,
+        ) -> Option<bool> {
+            macro_rules! check {
+                ($c:ident.$f:ident($($t:ident),+) ) => {{
+                    let subst = context.iter().filter_map(|(id,o)| o.as_ref().map(|t| (id.as_ref(),t))).collect::<Vec<_>>();
+                    $(
+                        let $t = $t / subst.as_slice();
+                    )*
+                    checker.scoped(|$c| $c.$f($(&$t),*))
+                }}
+            }
+            if has_free(b, context) && !has_free(a, context) {
+                matching(a, b, context, checker)
+            } else {
+                check!(c.check_equality(a, b))
+            }
+        }
         macro_rules! check {
-            ($c:ident.$f:ident($($t:ident),+) ) => {{
+            ($c:ident.$f:ident($($t:ident$(!$tk:literal)?),+) ) => {{
                 let subst = context.iter().filter_map(|(id,o)| o.as_ref().map(|t| (id.as_ref(),t))).collect::<Vec<_>>();
                 $(
-                    let $t = $t / subst.as_slice();
+                    let $t = $t / subst.as_slice(); //check!(@SUBST subst $t$(!$tk)?);//$t / subst.as_slice();
                 )*
                 checker.scoped(|$c| $c.$f($(&$t),*))
-            }}
+            }};
+            (@SUBST $subst:ident $t:ident !$l:literal) => { $t / $subst.as_slice()};
+            (@SUBST $subst:ident $t:ident) => { $t};
         }
         match self {
-            Self::Inhabitable(t) => check!(c.check_inhabitable(t)),
-            Self::Universe(t) => check!(c.check_universe(t)),
-            Self::HasProof(t) => check!(c.prove(t)).map(|_| true),
-            Self::Subtype(a, b) => check!(c.check_subtype(a, b)),
-            Self::Equal(a, b) => {
-                if has_free(b, context) && !has_free(a, context) {
-                    let subst = context
-                        .iter()
-                        .filter_map(|(id, o)| o.as_ref().map(|t| (id.as_ref(), t)))
-                        .collect::<Vec<_>>();
-                    let na = a / subst.as_slice();
-                    let nb = b / subst.as_slice();
-                    let all_vars = nb
-                        .free_variables()
-                        .iter()
-                        .map(|v| v.name_id().into_owned())
-                        .collect::<SmallVec<_, 2>>();
-                    checker.comment(format!(
-                        "matching {:?} against {:?}",
-                        na.debug_short(),
-                        nb.debug_short()
-                    ));
-                    let r = checker.scoped(|ch| {
-                        ch.simplify_until(&na, |_, t| {
-                            #[allow(clippy::option_if_let_else)]
-                            if let Some(r) = Pattern::r#match(t, &nb, &all_vars, true) {
-                                for (name, nt) in all_vars.iter().zip(r) {
-                                    if let Some((_, t)) =
-                                        context.iter_mut().find(|(a, _)| *a == *name)
-                                    {
-                                        *t = nt.map(Cow::into_owned);
-                                    }
-                                }
-                                true
-                            } else {
-                                false
-                            }
-                        })
-                        .is_some()
-                    });
-                    if r { Some(true) } else { None }
-                } else {
-                    check!(c.check_equality(a, b))
-                }
-            }
+            Self::Inhabitable(t) => check!(c.check_inhabitable(t !0)),
+            Self::Universe(t) => check!(c.check_universe(t !0)),
+            Self::HasProof(t) => check!(c.prove(t !0)).map(|_| true),
+            Self::Subtype(a, b) => check!(c.check_subtype(a !0, b !0)),
+            Self::Equal(a, b) => eq(a, b, context, checker),
             Self::HasType(a, b) => {
                 if let Term::Var {
                     variable: Variable::Name { name, .. },
@@ -724,14 +865,19 @@ impl Premise {
                 } = b
                     && context.iter().any(|(p, o)| p == name && o.is_none())
                 {
-                    let nt = check!(c.infer_type(a))?;
+                    let nt = check!(c.infer_type(a !0))?;
                     context.iter_mut().find(|(a, _)| *a == *name)?.1 = Some(nt);
                     Some(true)
                 } else if !has_free(a, context) && !has_free(b, context) {
-                    check!(c.check_type(a, b))
+                    check!(c.check_type(a !0, b !0))
                 } else {
                     None
                 }
+            }
+            Self::Infer(a, b) => {
+                let tpa = check!(c.infer_type(a !0))?;
+                matching(&tpa, b, context, checker)
+                //eq(b, &nt, context, checker)
             }
         }
     }

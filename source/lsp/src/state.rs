@@ -681,6 +681,26 @@ fn check_diagnostics(
                 }))
             }
         }
+        CheckResult::TermInhabitable {
+            uri,
+            success: result,
+            ..
+        } => {
+            if *result {
+                E::C(std::iter::empty())
+            } else {
+                let term = src.0.get_as::<DocumentTerm>(uri.name());
+                if term.is_none() {
+                    tracing::error!("Term {uri} not found!");
+                }
+                let range = term.map(|t| conv_range(t.term.source)).unwrap_or_default();
+                E::A(std::iter::once(STeXDiagnostic {
+                    level: DiagnosticLevel::Info,
+                    message: format!("checking term {} failed", uri.name()),
+                    range,
+                }))
+            }
+        }
         CheckResult::Content(ccr) => match ccr {
             ContentCheckResult::Symbol(uri, res) => {
                 let uri = uri.as_simple_module();

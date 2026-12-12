@@ -122,7 +122,7 @@ impl std::fmt::Debug for ContextWrap<'_, '_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut ls = f.debug_list();
         for cv in &self.0.ctx {
-            ls.entry(&**cv);
+            ls.entry(&cv.debug_short());
         }
         ls.finish()
     }

@@ -32,8 +32,8 @@ serde = [
 rdf = ["dep:ulo","ftml-ontology/rdf","ftml-uris/rdf"]
 ## adds bincode support
 bincode = ["dep:bincode"]
-
 vectorsearch = ["bincode","dep:simsimd"]
+utoipa = ["dep:utoipa","ulo?/utoipa"]
 
 
 [package.metadata.docs.rs]
@@ -78,3 +78,4 @@ ulo = { workspace = true, optional = true }
 smallvec = { workspace = true }
 
 simsimd = { workspace = true,optional=true }
+utoipa = { workspace = true,optional=true }

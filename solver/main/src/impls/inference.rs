@@ -7,13 +7,22 @@ use crate::{
 
 impl<'t, Split: SplitStrategy> CheckRef<'t, '_, Split> {
     pub fn infer_type(&mut self, t: &'t Term) -> Option<Term> {
-        tracing::debug!("Inferring type of {:?}", t.debug_short());
+        if let Term::Var { variable, .. } = t {
+            return self.infer_var_type(variable);
+        }
+        tracing::debug!(
+            "{}Inferring type of {:?} in context {:?}",
+            self.indent_depth(),
+            t.debug_short(),
+            self.context
+        );
+        //println!(".");
         //crate::pause();
         let r = self.wrap_check(CheckingTask::Inference(t), |slf| slf.infer_type_i(t));
         if let Some(r) = &r {
-            tracing::debug!("Inferred: {:?}", r.debug_short());
+            tracing::debug!("{}Inferred: {:?}", self.indent_depth(), r.debug_short());
         } else {
-            tracing::debug!("Inferrence failed");
+            tracing::debug!("{}Inference failed", self.indent_depth());
         }
         r
     }

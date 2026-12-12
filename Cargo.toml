@@ -157,7 +157,7 @@ ulo = { git = "https://github.com/FlexiFormal/FTML" }
 ftml-dom = { git = "https://github.com/FlexiFormal/FTML" }
 ftml-component-utils = { git = "https://github.com/FlexiFormal/FTML" }
 
-#flodown = { git = "https://github.com/FlexiFormal/FloDown" }
+flodown = { git = "https://github.com/FlexiFormal/FloDown" }
 
 #ftml-uris = { path = "../FTML/uris", features = ["interned"] }
 #ftml-ontology = { path = "../FTML/ontology" }
@@ -186,9 +186,9 @@ mimalloc = "0.1"
 
 # utils
 
-#utoipa-swagger-ui = {version="9",features=["vendored","axum"]}
-#utoipa = "5"
-#utoipa-axum = "0.2"
+utoipa-swagger-ui = {version="10",features=["vendored","axum"]}
+utoipa = {version="6", features = ["preserve_order"]}
+utoipa-axum = "0.3"
 
 #orx-parallel = "3"
 document-features = "0.2"
@@ -228,7 +228,7 @@ bincode = { version = "2", features = ["derive", "serde"] }
 #postcard = { version = "1.1", features = ["use-std"] }
 #lightningcss = { version = "1.0.0-alpha.63", default-features = false }
 # cfg-if = "1"
-tokio = { version = "1" }                                                   #, features = ["fs","io-util","sync","test-util","macros","rt"] }
+tokio = { version = "1",features=["io-uring"] }                                                   #, features = ["fs","io-util","sync","test-util","macros","rt"] }
 tokio-util = { version = "0.7", features = ["compat"] }
 tokio-stream = { version = "0.1" }
 tempfile = { version = "3" }

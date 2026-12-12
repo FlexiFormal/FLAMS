@@ -71,7 +71,7 @@ impl ftml_components::ViewContinuations for Continuations {
 pub type Views = ftml_components::Views;
 
 #[cfg(feature = "ssr")]
-mod ssr {
+pub mod ssr {
     use ftml_ontology::utils::Css;
 
     pub fn insert_base_url(mut v: Box<[Css]>) -> Box<[Css]> {
